@@ -1,0 +1,27 @@
+{
+    "batch": "B26-7c557ae52ced",
+    "incident": "INC-05",
+    "action": "backfill",
+    "approver": "Ushodaya Namala",
+    "timestamp": "2026-12-26T05:03:04.203008+00:00",
+    "input_sha256": "7c557ae52ced04ebc2e4b8be3ca231cd619e064fe1991b0489234ea36b7a0ca6",
+    "watermark": "2026-12-24 00:00:00",
+    "late_ids": [
+        1,
+        2,
+        3,
+        4,
+        5
+    ],
+    "before": {
+        "rows": 495,
+        "missing": 5,
+        "duplicates": 0
+    },
+    "after": {
+        "rows": 500,
+        "missing": 0,
+        "duplicates": 0
+    },
+    "status": "RESOLVED"
+}

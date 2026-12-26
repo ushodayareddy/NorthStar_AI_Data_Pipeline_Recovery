@@ -1,0 +1,11 @@
+data_quality_results.csv                 6 rows
+drift.csv                              500 rows
+inventory_snapshot.csv                  10 rows
+orders_batch.csv                       500 rows
+partial.csv                            320 rows
+payments_batch.csv                     491 rows
+pipeline_logs.csv                        6 rows
+pipeline_runs.csv                        6 rows
+pipeline_tasks.csv                       6 rows
+quality.csv                            500 rows
+retry.csv                             1000 rows

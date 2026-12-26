@@ -1,0 +1,61 @@
+2026-12-26 11:18:16.792 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+======================================================================
+NORTHSTAR - MANDATORY ACCEPTANCE TESTS
+======================================================================
+Execution Time: 2026-12-26 11:18:16.387833
+Testing Mode: Isolated Recovery Environment
+
+T01 - Idempotent Batch Replay
+Result: PASS
+Evidence: 1000 to 500 rows, repeat retained 500 unique orders
+
+T02 - Partial Load Recovery
+Result: PASS
+Evidence: 320 to 500 rows, 180 missing orders recovered
+
+T03 - Schema Drift Detection
+Result: PASS
+Evidence: Missing: ['quantity'], Added: ['qty'], Type changes: {'order_date': ('object', 'str'), 'source_system': ('object', 'str')}
+
+T04 - Payment Reconciliation
+Result: PASS
+Evidence: Variance INR 920.00, missing 10, repeated 1, amount mismatch 1
+
+T05 - Watermark and Backfill
+Result: PASS
+Evidence: Watermark 2026-12-24 00:00:00, late IDs [1, 2, 3, 4, 5], 495 to 500 records
+
+T06 - Post Recovery Verification
+Result: PASS
+Evidence: 3 recovered datasets match the complete original source
+
+T07 - Offline Fallback and Dashboard
+Result: PASS
+Evidence: Offline diagnoses, deterministic metrics and dashboard overview available
+
+T08 - Human Approval Enforcement
+Result: PASS
+Evidence: Unapproved recovery blocked, no target created, audit recorded
+
+======================================================================
+FINAL ACCEPTANCE TEST SUMMARY
+======================================================================
+Test_ID                      Test_Name Status
+    T01        Idempotent Batch Replay   PASS
+    T02          Partial Load Recovery   PASS
+    T03         Schema Drift Detection   PASS
+    T04         Payment Reconciliation   PASS
+    T05         Watermark and Backfill   PASS
+    T06     Post Recovery Verification   PASS
+    T07 Offline Fallback and Dashboard   PASS
+    T08     Human Approval Enforcement   PASS
+
+Total Tests: 8
+Passed: 8
+Failed: 0
+Success Rate: 100.00%
+Original Input Files Unchanged: True
+Report: Reports/Acceptance_Test_Report.csv
+
+ALL 8 ACCEPTANCE TESTS PASSED
+======================================================================

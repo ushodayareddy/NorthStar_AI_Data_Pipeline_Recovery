@@ -1,0 +1,19 @@
+{
+    "batch": "B26-7c557ae52ced",
+    "incident": "INC-01",
+    "action": "restart",
+    "approver": "Ushodaya Namala",
+    "timestamp": "2026-12-26T05:02:56.236965+00:00",
+    "input_sha256": "7c557ae52ced04ebc2e4b8be3ca231cd619e064fe1991b0489234ea36b7a0ca6",
+    "before": {
+        "rows": 320,
+        "missing": 180,
+        "duplicates": 0
+    },
+    "after": {
+        "rows": 500,
+        "missing": 0,
+        "duplicates": 0
+    },
+    "status": "RESOLVED"
+}

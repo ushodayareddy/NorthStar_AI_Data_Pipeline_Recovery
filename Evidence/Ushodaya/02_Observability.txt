@@ -1,0 +1,35 @@
+===========================================================================
+NORTHSTAR - PIPELINE OBSERVABILITY ENGINE
+===========================================================================
+
+PIPELINE EXECUTION SUMMARY
+
+ run_id  status  duration_minutes  source_count  loaded_count  count_difference
+      1  FAILED               5.0           500           320               180
+      2 WARNING               5.0           500          1000              -500
+      3 WARNING               5.0           500           491                 9
+      4  FAILED               5.0           500             0               500
+      5 WARNING               5.0           500           495                 5
+      6 SUCCESS               5.0           500           500                 0
+
+PIPELINE HEALTH ANALYSIS
+
+ run_id count_status failed_stage  failed_checks             health
+      1   SHORT LOAD         load              0 ATTENTION REQUIRED
+      2  EXCESS LOAD                           0 ATTENTION REQUIRED
+      3   SHORT LOAD                           0 ATTENTION REQUIRED
+      4   SHORT LOAD       ingest              0 ATTENTION REQUIRED
+      5   SHORT LOAD                           0 ATTENTION REQUIRED
+      6      MATCHED                          15 ATTENTION REQUIRED
+
+OVERALL SUMMARY
+--------------------------------------------------
+Total Pipeline Runs: 6
+Failed Runs: 2
+Warning Runs: 3
+Successful Runs: 1
+Runs Requiring Attention: 6
+
+Report saved successfully.
+outputs/pipeline_observability.csv
+===========================================================================

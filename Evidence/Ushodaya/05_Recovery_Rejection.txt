@@ -1,0 +1,50 @@
+=================================================================
+NORTHSTAR - CONTROLLED RECOVERY SIMULATOR
+=================================================================
+Human Approval: ENABLED
+Idempotency: ENABLED
+Audit Trail: ENABLED
+Source Protection: ENABLED
+
+Enter Approver Name: 
+-----------------------------------------------------------------
+Incident: INC-01
+Recovery Action: restart
+Description: Replay missing orders into temporary staging
+Risk: Duplicate orders during replay
+Rollback: Discard recovered staging table
+
+Type APPROVE to continue.
+Press Enter to reject.
+Your Decision: 
+Recovery Status: BLOCKED
+
+-----------------------------------------------------------------
+Incident: INC-02
+Recovery Action: deduplicate
+Description: Deduplicate identical records in staging
+Risk: Removal of legitimate conflicting records
+Rollback: Discard deduplicated staging output
+
+Type APPROVE to continue.
+Press Enter to reject.
+Your Decision: 
+Recovery Status: BLOCKED
+
+-----------------------------------------------------------------
+Incident: INC-05
+Recovery Action: backfill
+Description: Backfill missing historical records into staging
+Risk: Overlapping processing windows
+Rollback: Discard backfill output and retain watermark
+
+Type APPROVE to continue.
+Press Enter to reject.
+Your Decision: 
+Recovery Status: BLOCKED
+
+=================================================================
+RECOVERY EXECUTION COMPLETED
+Original Source Files: UNCHANGED
+Audit Report: outputs/mission_f/audit.jsonl
+=================================================================

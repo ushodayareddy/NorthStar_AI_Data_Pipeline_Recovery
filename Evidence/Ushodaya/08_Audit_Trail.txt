@@ -1,0 +1,20 @@
+NORTHSTAR - APPROVAL AND AUDIT TRAIL
+===========================================================================
+incident      action        approver                     status
+  INC-01     restart Ushodaya Namala                    BLOCKED
+  INC-02 deduplicate Ushodaya Namala                    BLOCKED
+  INC-05    backfill Ushodaya Namala                    BLOCKED
+  INC-01     restart Ushodaya Namala                   RESOLVED
+  INC-02 deduplicate Ushodaya Namala                   RESOLVED
+  INC-05    backfill Ushodaya Namala                   RESOLVED
+  INC-01     restart Ushodaya Namala SKIPPED - already verified
+  INC-02 deduplicate Ushodaya Namala SKIPPED - already verified
+  INC-05    backfill Ushodaya Namala SKIPPED - already verified
+
+STATUS SUMMARY
+status
+BLOCKED                       3
+RESOLVED                      3
+SKIPPED - already verified    3
+
+Total Audit Records: 9

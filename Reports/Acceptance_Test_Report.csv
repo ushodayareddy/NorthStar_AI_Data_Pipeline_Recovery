@@ -1,0 +1,9 @@
+Test_ID,Test_Name,Status,Evidence
+T01,Idempotent Batch Replay,PASS,"1000 to 500 rows, repeat retained 500 unique orders"
+T02,Partial Load Recovery,PASS,"320 to 500 rows, 180 missing orders recovered"
+T03,Schema Drift Detection,PASS,"Missing: ['quantity'], Added: ['qty'], Type changes: {'source_system': ('object', 'str'), 'order_date': ('object', 'str')}"
+T04,Payment Reconciliation,PASS,"Variance INR 920.00, missing 10, repeated 1, amount mismatch 1"
+T05,Watermark and Backfill,PASS,"Watermark 2026-12-24 00:00:00, late IDs [1, 2, 3, 4, 5], 495 to 500 records"
+T06,Post Recovery Verification,PASS,3 recovered datasets match the complete original source
+T07,Offline Fallback and Dashboard,PASS,"Offline diagnoses, deterministic metrics and dashboard overview available"
+T08,Human Approval Enforcement,PASS,"Unapproved recovery blocked, no target created, audit recorded"

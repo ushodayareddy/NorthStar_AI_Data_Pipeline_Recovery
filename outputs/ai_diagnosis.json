@@ -1,0 +1,164 @@
+[
+    {
+        "incident_id": "INC-01",
+        "summary": "Partial pipeline load",
+        "likely_cause": "Possible interruption during target loading",
+        "evidence_refs": [
+            "Run ID: 1",
+            "Stage: load",
+            "Status: FAILED",
+            "Source records: 500",
+            "Loaded records: 320",
+            "Count difference: 180",
+            "Failed quality records: 0",
+            "Log evidence: Load interrupted"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Verify target records and replay missing orders"
+        ],
+        "risks": [
+            "Duplicate records during unrestricted restart"
+        ],
+        "next_checks": [
+            "Compare source and target order IDs"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    },
+    {
+        "incident_id": "INC-02",
+        "summary": "Possible duplicate batch after retry",
+        "likely_cause": "A previously loaded batch may have been retried",
+        "evidence_refs": [
+            "Run ID: 2",
+            "Stage: load",
+            "Status: WARNING",
+            "Source records: 500",
+            "Loaded records: 1000",
+            "Count difference: -500",
+            "Failed quality records: 0",
+            "Log evidence: Timeout then retry"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Check duplicate keys before deduplication"
+        ],
+        "risks": [
+            "Inflated sales and order counts"
+        ],
+        "next_checks": [
+            "Identify repeated order IDs in retry.csv"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    },
+    {
+        "incident_id": "INC-03",
+        "summary": "Payment reconciliation mismatch",
+        "likely_cause": "Possible missing or duplicate payment references",
+        "evidence_refs": [
+            "Run ID: 3",
+            "Stage: payments",
+            "Status: WARNING",
+            "Source records: 500",
+            "Loaded records: 491",
+            "Count difference: 9",
+            "Failed quality records: 0",
+            "Log evidence: Settlement discrepancy"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Reconcile successful payments against orders"
+        ],
+        "risks": [
+            "Incorrect revenue reporting"
+        ],
+        "next_checks": [
+            "Compare payment references and transaction amounts"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    },
+    {
+        "incident_id": "INC-04",
+        "summary": "Schema drift detected",
+        "likely_cause": "Possible source column name or type change",
+        "evidence_refs": [
+            "Run ID: 4",
+            "Stage: ingest",
+            "Status: FAILED",
+            "Source records: 500",
+            "Loaded records: 0",
+            "Count difference: 500",
+            "Failed quality records: 0",
+            "Log evidence: Missing required column"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Validate incoming schema against the contract"
+        ],
+        "risks": [
+            "Incorrect field mapping and data loss"
+        ],
+        "next_checks": [
+            "Compare incoming columns with schema.json"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    },
+    {
+        "incident_id": "INC-05",
+        "summary": "Late-arriving records",
+        "likely_cause": "Possible records arriving before the watermark",
+        "evidence_refs": [
+            "Run ID: 5",
+            "Stage: increment",
+            "Status: WARNING",
+            "Source records: 500",
+            "Loaded records: 495",
+            "Count difference: 5",
+            "Failed quality records: 0",
+            "Log evidence: Older events excluded"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Prepare a controlled incremental backfill"
+        ],
+        "risks": [
+            "Overlapping records during backfill"
+        ],
+        "next_checks": [
+            "Compare event dates with the saved watermark"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    },
+    {
+        "incident_id": "INC-06",
+        "summary": "Data quality threshold breach",
+        "likely_cause": "Possible invalid source records",
+        "evidence_refs": [
+            "Run ID: 6",
+            "Stage: quality",
+            "Status: SUCCESS",
+            "Source records: 500",
+            "Loaded records: 500",
+            "Count difference: 0",
+            "Failed quality records: 15",
+            "Log evidence: Invalid quantities"
+        ],
+        "confidence": "Medium",
+        "recommended_actions": [
+            "Inspect failed records and prepare quarantine"
+        ],
+        "risks": [
+            "Incorrect inventory and business metrics"
+        ],
+        "next_checks": [
+            "Validate quantity, dates and foreign keys"
+        ],
+        "approval_required": true,
+        "mode": "OFFLINE FALLBACK DEMO"
+    }
+]
