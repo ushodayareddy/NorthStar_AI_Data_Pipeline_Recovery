@@ -1,0 +1,260 @@
+[
+    {
+        "incident_id": "INC-01",
+        "incident_summary": "Partial pipeline load",
+        "recovery_purpose": "Recover missing orders from partial load",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Identify missing order IDs",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Source batch and partial target available",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Replay missing orders into temporary staging",
+                "purpose": "Recover missing orders from partial load",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "All source orders present exactly once",
+                "risk": "Duplicate orders during replay",
+                "rollback": "Discard recovered staging table",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "All source orders present exactly once",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Discard recovered staging table",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    },
+    {
+        "incident_id": "INC-02",
+        "incident_summary": "Possible duplicate batch after retry",
+        "recovery_purpose": "Remove duplicate business records",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Detect duplicate IDs and conflicting values",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Order ID confirmed as business key",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Deduplicate identical records in staging",
+                "purpose": "Remove duplicate business records",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "One valid record per order ID",
+                "risk": "Removal of legitimate conflicting records",
+                "rollback": "Discard deduplicated staging output",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "One valid record per order ID",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Discard deduplicated staging output",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    },
+    {
+        "incident_id": "INC-03",
+        "incident_summary": "Payment reconciliation mismatch",
+        "recovery_purpose": "Restore payment reconciliation accuracy",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Identify missing, duplicate and mismatched payments",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Order and payment datasets available",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Isolate disputed references for finance review",
+                "purpose": "Restore payment reconciliation accuracy",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "All payment discrepancies accounted for",
+                "risk": "Incorrect financial adjustments",
+                "rollback": "Discard temporary reconciliation changes",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "All payment discrepancies accounted for",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Discard temporary reconciliation changes",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    },
+    {
+        "incident_id": "INC-04",
+        "incident_summary": "Schema drift detected",
+        "recovery_purpose": "Handle incoming schema changes",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Compare incoming columns and data types",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Approved schema contract available",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Apply approved column mapping in staging",
+                "purpose": "Handle incoming schema changes",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "Staging schema matches approved contract",
+                "risk": "Incorrect column mapping",
+                "rollback": "Restore previous mapping and discard staging",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "Staging schema matches approved contract",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Restore previous mapping and discard staging",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    },
+    {
+        "incident_id": "INC-05",
+        "incident_summary": "Late-arriving records",
+        "recovery_purpose": "Recover late-arriving records",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Identify records older than watermark",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Last successful watermark available",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Backfill missing historical records into staging",
+                "purpose": "Recover late-arriving records",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "Late records recovered without duplicates",
+                "risk": "Overlapping processing windows",
+                "rollback": "Discard backfill output and retain watermark",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "Late records recovered without duplicates",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Discard backfill output and retain watermark",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    },
+    {
+        "incident_id": "INC-06",
+        "incident_summary": "Data quality threshold breach",
+        "recovery_purpose": "Prevent invalid records from reaching reports",
+        "status": "AWAITING APPROVAL",
+        "automatic_execution": false,
+        "source_modification": false,
+        "steps": [
+            {
+                "step": 1,
+                "action": "Identify records violating quality rules",
+                "purpose": "Confirm the incident and affected records",
+                "precondition": "Quality rules and thresholds available",
+                "expected_result": "Affected records identified",
+                "risk": "Incomplete source evidence",
+                "rollback": "Stop and request additional evidence",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            },
+            {
+                "step": 2,
+                "action": "Separate invalid records into quarantine staging",
+                "purpose": "Prevent invalid records from reaching reports",
+                "precondition": "Evidence verified and approval recorded",
+                "expected_result": "Validated output meets quality threshold",
+                "risk": "Valid business records incorrectly quarantined",
+                "rollback": "Discard quarantine output and review rules",
+                "approval_required": true,
+                "type": "CONTROLLED_RECOVERY"
+            },
+            {
+                "step": 3,
+                "action": "Rerun validation and compare before and after",
+                "purpose": "Verify recovery effectiveness",
+                "precondition": "Recovery staging output available",
+                "expected_result": "Validated output meets quality threshold",
+                "risk": "Unresolved discrepancies",
+                "rollback": "Discard quarantine output and review rules",
+                "approval_required": false,
+                "type": "READ_ONLY"
+            }
+        ]
+    }
+]

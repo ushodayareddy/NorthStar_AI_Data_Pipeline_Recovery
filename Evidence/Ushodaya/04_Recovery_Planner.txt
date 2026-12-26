@@ -1,0 +1,97 @@
+=================================================================
+NORTHSTAR - RECOVERY RECOMMENDATION PLANNER
+=================================================================
+Automatic Execution: DISABLED
+Source Modification: DISABLED
+Human Approval: REQUIRED
+
+-----------------------------------------------------------------
+Incident: INC-01
+Purpose: Recover missing orders from partial load
+Status: AWAITING APPROVAL
+Step 1: Identify missing order IDs
+  Approval Required: False
+Step 2: Replay missing orders into temporary staging
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Duplicate orders during replay
+Rollback: Discard recovered staging table
+
+-----------------------------------------------------------------
+Incident: INC-02
+Purpose: Remove duplicate business records
+Status: AWAITING APPROVAL
+Step 1: Detect duplicate IDs and conflicting values
+  Approval Required: False
+Step 2: Deduplicate identical records in staging
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Removal of legitimate conflicting records
+Rollback: Discard deduplicated staging output
+
+-----------------------------------------------------------------
+Incident: INC-03
+Purpose: Restore payment reconciliation accuracy
+Status: AWAITING APPROVAL
+Step 1: Identify missing, duplicate and mismatched payments
+  Approval Required: False
+Step 2: Isolate disputed references for finance review
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Incorrect financial adjustments
+Rollback: Discard temporary reconciliation changes
+
+-----------------------------------------------------------------
+Incident: INC-04
+Purpose: Handle incoming schema changes
+Status: AWAITING APPROVAL
+Step 1: Compare incoming columns and data types
+  Approval Required: False
+Step 2: Apply approved column mapping in staging
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Incorrect column mapping
+Rollback: Restore previous mapping and discard staging
+
+-----------------------------------------------------------------
+Incident: INC-05
+Purpose: Recover late-arriving records
+Status: AWAITING APPROVAL
+Step 1: Identify records older than watermark
+  Approval Required: False
+Step 2: Backfill missing historical records into staging
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Overlapping processing windows
+Rollback: Discard backfill output and retain watermark
+
+-----------------------------------------------------------------
+Incident: INC-06
+Purpose: Prevent invalid records from reaching reports
+Status: AWAITING APPROVAL
+Step 1: Identify records violating quality rules
+  Approval Required: False
+Step 2: Separate invalid records into quarantine staging
+  Approval Required: True
+Step 3: Rerun validation and compare before and after
+  Approval Required: False
+Risk: Valid business records incorrectly quarantined
+Rollback: Discard quarantine output and review rules
+
+=================================================================
+RECOVERY PLANNING SUMMARY
+=================================================================
+Total Recovery Plans: 6
+Total Recovery Steps: 18
+Approval Required Steps: 6
+Read Only Steps: 12
+Actions Executed: 0
+Original Data Modified: NO
+
+Report: outputs/recovery_plans.json
+=================================================================
