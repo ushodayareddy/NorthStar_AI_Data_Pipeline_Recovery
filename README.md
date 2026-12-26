@@ -1,33 +1,57 @@
-# NorthStar • Day 06
-From this folder on macOS with Python 3.11 or later
-```
+# NorthStar | Pipeline recovery and reliability
+
+Day 06 · NorthStar Retail Analytics · 26 December 2026
+
+The dashboard ranks six incidents in synthetic retail data, explains the evidence and lets an operator simulate three recoveries in a separate staging area. It runs locally with Python, pandas, Plotly and Streamlit. The root-cause assistant uses labelled offline rules. No API key is required.
+
+![Input, analysis, decision and recovery flow](Documentation/NorthStar_Architecture.png)
+
+## Run from the repository root
+
+The team used Python 3.14.7 on macOS. The following commands use a macOS or Linux shell.
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python test_demo.py
-python app.py
+python observability.py
+python ai_assistant.py
+python recovery_planner.py
+python reliability.py
+python -m streamlit run dashboard.py
 ```
-Open http://127.0.0.1:8501 and stop with Control C. preview.html is read-only.
-Inputs are included. generate.py recreates the synthetic fixtures and overwrites input files, so run it only in a fresh copy.
 
-## Workflow
-```mermaid
-flowchart TD
- A[Run logs and tasks] --> C[Run evidence]
- B[Batch snapshots and schema] --> D[Python checks and ledger]
- C --> E[Ranked console and offline explanations]
- D --> E
- E --> F{Approved?}
- F -->|Yes| G[Separate staging copy]
- F -->|No| H[No change]
- G --> I[Compare all rows with trusted source]
- I --> J[Audit registry and console]
+Open the local URL printed by Streamlit. Use the supplied input directory. Running generate.py overwrites the synthetic fixtures. Regenerate the observability, diagnosis and plan files in the order above after any input change. The dashboard calls reliability.analyze directly. The CLI also creates a separate run directory under reliability_outputs.
+
+## Interpret the dashboard
+
+The original six runs contain two failures, three warnings and one technical success. The last run still fails the quality threshold. Rank uses severity, affected count, known absolute exposure and incident ID, in that order. Incident exposure values describe independent scenarios and cannot be summed.
+
+| Rank | Incident | Evidence | Disposition |
+|---|---|---|---|
+|1|INC-04 Critical|quantity removed, qty added, 500 rows at risk|Confirm mapping and units|
+|2|INC-01 Critical|180 orders missing, INR 18,000 exposed|Replay missing IDs in staging|
+|3|INC-02 High|500 excess rows, INR 50,000 duplicated|Remove identical duplicates only|
+|4|INC-06 High|15 invalid rows out of 500, above 2%|Hold publication|
+|5|INC-03 High|12 affected orders, INR 920 net gap|Finance review|
+|6|INC-05 Medium|Five events before 2026-12-24, INR 500 exposed|Backfill absent IDs|
+
+## Demonstrate recovery
+
+In Recovery Simulator, select INC-01, INC-02 or INC-05. Review the risk and rollback, enter your name and leave approval unchecked to demonstrate a blocked action. Approve explicitly to run a simulation. Each action writes an audit event. Verified targets and registries live under outputs/mission_f by batch and action. A rerun validates the existing target and skips duplicate work.
+
+A checkout may contain previous recovery evidence. For a fresh demonstration, use a separate disposable copy and move its outputs/mission_f directory outside that copy before launching. Preserve the original evidence. Discard the disposable copy to roll back the demo.
+
+## Verify
+
+```bash
+mkdir -p "$HOME/NorthStar_Test_Temp"
+TMPDIR="$HOME/NorthStar_Test_Temp" python -m unittest -v test_reliability
+TMPDIR="$HOME/NorthStar_Test_Temp" python acceptance_tests.py
 ```
-Six independent scenarios share one synthetic batch B26. All 500 orders are assumed paid. Discount is an absolute amount. Received payments include repeated captures. The ledger shows 1000 missing plus 20 short minus 100 repeated. The 15 negative quantities breach the 2% limit so hold the batch. A missing required column or partial failed load is Critical, repeated orders, settlement differences and quality breaches are High, late events Medium. Rank by severity then trigger count. Counts use different units across rules.
 
-## Demonstration
-Show input and run evidence, expand the ledger, describe the schema hypothesis and quality hold. Try a restart without approval. Approve restart and deduplication separately, then backfill. Inspect recovery folders and tests.txt. A1 uses one registry per action for fixed B26. A3 adds only the five older records. A5 records approval and before/after metrics. Tests use temporary copies with simulated approvals. Keep the audit directory and use a fresh extraction for another demo.
+The integrated run passed 35 reliability tests and eight acceptance checks. The acceptance suite uses temporary recovery targets and refreshes CSV reports. See [testing evidence](Reports/Day06_Testing_Report.pdf), [project report](Reports/Day06_Project_Report.pdf), [engineering notes](Documentation/Challenges_and_Solutions.md) and [team contributions](Documentation/Individual_Contributions/).
 
-## Limits and handoff
-Single local demo, fixed filenames and schema, one task and log per run. Use the bundled data only. Registry assumes immutable B26. No authentication, live AI, production writes or automatic publishing. Explanations use scenario templates. Original incident cards remain visible after staging. Schema mapping, finance and quality are manual plans. The tests exercise Python and HTML rendering, not a browser click sequence.
-Record actual changes, test evidence, issues and solutions separately per contributor. Include the final commit, screenshots and recording in the team submission. Disclose starter assistance according to course rules.
+## Limits
+
+The demo uses local CSV and JSON files. Approver names are self-entered. Recovery is confined to staging. A resolved staging copy can coexist with an open source incident. Schema mapping, disputed payments and quality decisions require manual review. The fallback produces hypotheses only. No live model, production writes or authenticated approval service are included.
