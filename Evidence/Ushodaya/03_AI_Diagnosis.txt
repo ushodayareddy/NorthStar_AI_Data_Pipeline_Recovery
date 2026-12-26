@@ -1,0 +1,72 @@
+=================================================================
+NORTHSTAR - AI ROOT CAUSE ASSISTANT
+=================================================================
+Operating Mode: OFFLINE FALLBACK DEMO
+Automatic Recovery: DISABLED
+Human Approval: REQUIRED
+
+-----------------------------------------------------------------
+Incident: INC-01
+Summary: Partial pipeline load
+Hypothesis: Possible interruption during target loading
+Confidence: Medium
+Action: Verify target records and replay missing orders
+Risk: Duplicate records during unrestricted restart
+Next Check: Compare source and target order IDs
+Evidence Count: 8
+
+-----------------------------------------------------------------
+Incident: INC-02
+Summary: Possible duplicate batch after retry
+Hypothesis: A previously loaded batch may have been retried
+Confidence: Medium
+Action: Check duplicate keys before deduplication
+Risk: Inflated sales and order counts
+Next Check: Identify repeated order IDs in retry.csv
+Evidence Count: 8
+
+-----------------------------------------------------------------
+Incident: INC-03
+Summary: Payment reconciliation mismatch
+Hypothesis: Possible missing or duplicate payment references
+Confidence: Medium
+Action: Reconcile successful payments against orders
+Risk: Incorrect revenue reporting
+Next Check: Compare payment references and transaction amounts
+Evidence Count: 8
+
+-----------------------------------------------------------------
+Incident: INC-04
+Summary: Schema drift detected
+Hypothesis: Possible source column name or type change
+Confidence: Medium
+Action: Validate incoming schema against the contract
+Risk: Incorrect field mapping and data loss
+Next Check: Compare incoming columns with schema.json
+Evidence Count: 8
+
+-----------------------------------------------------------------
+Incident: INC-05
+Summary: Late-arriving records
+Hypothesis: Possible records arriving before the watermark
+Confidence: Medium
+Action: Prepare a controlled incremental backfill
+Risk: Overlapping records during backfill
+Next Check: Compare event dates with the saved watermark
+Evidence Count: 8
+
+-----------------------------------------------------------------
+Incident: INC-06
+Summary: Data quality threshold breach
+Hypothesis: Possible invalid source records
+Confidence: Medium
+Action: Inspect failed records and prepare quarantine
+Risk: Incorrect inventory and business metrics
+Next Check: Validate quantity, dates and foreign keys
+Evidence Count: 8
+
+=================================================================
+Total Diagnoses: 6
+Structured Output Validation: PASSED
+Report: outputs/ai_diagnosis.json
+=================================================================
