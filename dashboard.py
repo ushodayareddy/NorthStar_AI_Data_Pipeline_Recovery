@@ -4,15 +4,18 @@ import plotly.express as px
 import json
 
 from pathlib import Path
+from reliability import analyze
+
 from recovery_simulator import (
     recover,
     calculate_fingerprint,
     ACTIONS
 )
 
-# ------------------------------------
+
+# ==========================================================
 # PAGE CONFIGURATION
-# ------------------------------------
+# ==========================================================
 
 st.set_page_config(
     page_title="NorthStar Reliability",
@@ -20,8 +23,10 @@ st.set_page_config(
     layout="wide"
 )
 
-OUTPUT = Path("outputs")
-INPUT = Path("input")
+
+# ==========================================================
+# DASHBOARD STYLING
+# ==========================================================
 
 st.markdown("""
 <style>
@@ -45,6 +50,7 @@ div[data-testid="stMetric"] {
     border-radius: 14px;
     padding: 20px;
     border-left: 5px solid #008C83;
+    min-height: 120px;
 }
 
 div[data-testid="stMetric"] * {
@@ -55,13 +61,26 @@ h1, h2, h3 {
     color: #10243E;
 }
 
+div[data-testid="stDataFrame"] {
+    border-radius: 10px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
-# ------------------------------------
-# LOAD DATA
-# ------------------------------------
+# ==========================================================
+# FILE LOCATIONS
+# ==========================================================
+
+INPUT = Path("input")
+OUTPUT = Path("outputs")
+RECOVERY = OUTPUT / "mission_f"
+
+
+# ==========================================================
+# DATA LOADING FUNCTIONS
+# ==========================================================
 
 def load_json(path):
 
@@ -71,13 +90,21 @@ def load_json(path):
 
 def load_audit():
 
-    path = OUTPUT / "mission_f" / "audit.jsonl"
+    path = RECOVERY / "audit.jsonl"
 
-    if path.exists():
-        return pd.read_json(path, lines=True)
+    if path.exists() and path.stat().st_size > 0:
+
+        return pd.read_json(
+            path,
+            lines=True
+        )
 
     return pd.DataFrame()
 
+
+# ==========================================================
+# LOAD EXISTING MODULE OUTPUTS
+# ==========================================================
 
 runs = pd.read_csv(
     OUTPUT / "pipeline_observability.csv"
@@ -93,81 +120,46 @@ plans = load_json(
 
 audit = load_audit()
 
-orders = pd.read_csv(
-    INPUT / "orders_batch.csv"
-)
-
-payments = pd.read_csv(
-    INPUT / "payments_batch.csv"
-)
-
 batch_id = "B26-" + calculate_fingerprint()[:12]
 
 
-# ------------------------------------
-# PAYMENT RECONCILIATION
-# ------------------------------------
+# ==========================================================
+# INTEGRATED RELIABILITY ENGINE
+# ==========================================================
 
-orders["expected_amount"] = (
-    orders["quantity"] * orders["unit_price"]
-    - orders["discount"]
+reliability_result = analyze(
+    input_dir=str(INPUT)
 )
 
-successful = payments[
-    payments["payment_status"].str.lower() == "success"
+engine_incidents = reliability_result["incidents"]
+
+evidence_tables = reliability_result[
+    "evidence_tables"
 ]
 
-payment_summary = successful.groupby(
-    "order_id"
-).agg(
-    received_amount=("amount", "sum"),
-    payment_count=("payment_id", "count")
-).reset_index()
+investigation_count = reliability_result[
+    "needs_investigation_count"
+]
 
-reconciliation = orders[
-    ["order_id", "expected_amount"]
-].merge(
-    payment_summary,
-    on="order_id",
-    how="outer"
-).fillna(0)
-
-reconciliation["variance"] = (
-    reconciliation["expected_amount"]
-    - reconciliation["received_amount"]
-)
-
-variance = reconciliation["variance"].sum()
-
-missing_payments = int(
-    (reconciliation["payment_count"] == 0).sum()
-)
-
-duplicate_payments = int(
-    (reconciliation["payment_count"] > 1).sum()
-)
-
-
-# ------------------------------------
-# INCIDENT SUMMARY
-# ------------------------------------
-
-severity_map = {
-    "INC-01": "Critical",
-    "INC-02": "High",
-    "INC-03": "High",
-    "INC-04": "Critical",
-    "INC-05": "Medium",
-    "INC-06": "High"
+engine_lookup = {
+    item["incident_id"]: item
+    for item in engine_incidents
 }
 
-priority = {
-    "Critical": 1,
-    "High": 2,
-    "Medium": 3,
-    "Low": 4
+diagnosis_lookup = {
+    item["incident_id"]: item
+    for item in diagnoses
 }
 
+plan_lookup = {
+    item["incident_id"]: item
+    for item in plans
+}
+
+
+# ==========================================================
+# RECOVERY STATUS
+# ==========================================================
 
 def recovery_status(incident):
 
@@ -175,50 +167,192 @@ def recovery_status(incident):
         return "Manual Review"
 
     registry = (
-        OUTPUT / "mission_f"
+        RECOVERY
         / batch_id
         / ACTIONS[incident]
         / "registry.json"
     )
 
     if registry.exists():
-        return load_json(registry)["status"]
+
+        record = load_json(registry)
+
+        return record.get(
+            "status",
+            "Pending"
+        )
 
     return "Pending"
 
 
+# ==========================================================
+# DYNAMIC INCIDENT SUMMARY
+# ==========================================================
+
 incident_rows = []
 
-for item in diagnoses:
+for item in engine_incidents:
 
     incident_id = item["incident_id"]
 
+    if not item["triggered"]:
+        continue
+
+    diagnosis = diagnosis_lookup.get(
+        incident_id, {}
+    )
+
+    exposure = item.get(
+        "financial_impact_magnitude"
+    )
+
     incident_rows.append({
+
+        "Priority": item["rank"],
+
         "Incident": incident_id,
-        "Summary": item["summary"],
-        "Severity": severity_map.get(
-            incident_id, "Low"
+
+        "Summary": item["title"],
+
+        "Severity": item["severity"],
+
+        "Affected Records": item.get(
+            "affected_records"
         ),
-        "Confidence": item["confidence"],
-        "Recovery": recovery_status(incident_id)
+
+        "Confidence": diagnosis.get(
+            "confidence",
+            "Needs investigation"
+        ),
+
+        "Recovery": recovery_status(
+            incident_id
+        ),
+
+        "Exposure (INR)": (
+            float(exposure)
+            if exposure is not None
+            else None
+        )
     })
 
-incidents = pd.DataFrame(incident_rows)
 
-incidents["Priority"] = incidents[
-    "Severity"
-].map(priority)
+incidents = pd.DataFrame(
+    incident_rows,
+    columns=[
+        "Priority",
+        "Incident",
+        "Summary",
+        "Severity",
+        "Affected Records",
+        "Confidence",
+        "Recovery",
+        "Exposure (INR)"
+    ]
+)
 
-incidents = incidents.sort_values("Priority")
+incidents = incidents.sort_values(
+    "Priority"
+)
 
 resolved = int(
     (incidents["Recovery"] == "RESOLVED").sum()
 )
 
 
-# ------------------------------------
-# SIDEBAR
-# ------------------------------------
+# ==========================================================
+# PAYMENT RECONCILIATION
+# ==========================================================
+
+reconciliation = pd.DataFrame(
+    evidence_tables.get(
+        "payment_reconciliation", []
+    )
+)
+
+payment_available = (
+    not reconciliation.empty
+    and {
+        "expected",
+        "received",
+        "variance",
+        "successful_payment_count"
+    }.issubset(reconciliation.columns)
+)
+
+if payment_available:
+
+    numeric_columns = [
+        "expected",
+        "received",
+        "variance",
+        "successful_payment_count"
+    ]
+
+    for column in numeric_columns:
+
+        reconciliation[column] = pd.to_numeric(
+            reconciliation[column],
+            errors="coerce"
+        )
+
+    expected_revenue = reconciliation[
+        "expected"
+    ].sum()
+
+    received_revenue = reconciliation[
+        "received"
+    ].sum()
+
+    variance = reconciliation[
+        "variance"
+    ].sum()
+
+    missing_payments = int((
+        (reconciliation["successful_payment_count"] == 0)
+        & (reconciliation["expected"] > 0)
+    ).sum())
+
+    duplicate_payments = int((
+        reconciliation["successful_payment_count"] > 1
+    ).sum())
+
+    issues = reconciliation[
+        (reconciliation["variance"] != 0)
+        | (
+            reconciliation[
+                "successful_payment_count"
+            ] != 1
+        )
+    ].copy()
+
+else:
+
+    expected_revenue = None
+    received_revenue = None
+    variance = None
+    missing_payments = None
+    duplicate_payments = None
+
+    issues = pd.DataFrame()
+
+
+def money(value):
+
+    if value is None or pd.isna(value):
+        return "N/A"
+
+    return f"₹{float(value):,.2f}"
+
+
+gross_exposure = engine_lookup.get(
+    "INC-03", {}
+).get("financial_impact_magnitude")
+
+
+# ==========================================================
+# SIDEBAR NAVIGATION
+# ==========================================================
 
 st.sidebar.title("🛡️ NORTHSTAR")
 
@@ -245,31 +379,64 @@ page = st.sidebar.radio(
 st.sidebar.divider()
 
 st.sidebar.write("Day 06 Hackathon")
+
 st.sidebar.write("Environment: Local")
+
 st.sidebar.write("AI: Offline fallback")
+
 st.sidebar.write("Approval: Required")
 
+st.sidebar.write("Engine: Integrated")
 
-# ------------------------------------
-# EXECUTIVE OVERVIEW
-# ------------------------------------
+st.sidebar.divider()
+
+st.sidebar.caption(
+    "NorthStar Retail Analytics"
+)
+
+
+if investigation_count:
+
+    st.warning(
+        f"{investigation_count} incident rules "
+        "require further investigation."
+    )
+
+
+# ==========================================================
+# PAGE 1 - EXECUTIVE OVERVIEW
+# ==========================================================
 
 if page == "Executive Overview":
 
-    st.title("NorthStar Reliability Dashboard")
+    st.title(
+        "NorthStar Reliability Dashboard"
+    )
 
     st.caption(
-        "Autonomous Data Pipeline Recovery "
-        "and Reliability Platform"
+        "AI-Powered Autonomous Data Pipeline "
+        "Recovery and Reliability Platform"
     )
 
     st.divider()
 
     c1, c2, c3, c4 = st.columns(4)
 
-    c1.metric("Pipeline Runs", len(runs))
-    c2.metric("Detected Incidents", len(incidents))
-    c3.metric("Recovered in Staging", resolved)
+    c1.metric(
+        "Pipeline Runs",
+        len(runs)
+    )
+
+    c2.metric(
+        "Detected Incidents",
+        len(incidents)
+    )
+
+    c3.metric(
+        "Recovered in Staging",
+        resolved
+    )
+
     c4.metric(
         "Pending Review",
         len(incidents) - resolved
@@ -281,20 +448,27 @@ if page == "Executive Overview":
 
     c5.metric(
         "Failed Runs",
-        int((runs["status"] == "FAILED").sum())
+        int(
+            (runs["status"] == "FAILED").sum()
+        )
     )
 
     c6.metric(
         "Warning Runs",
-        int((runs["status"] == "WARNING").sum())
+        int(
+            (runs["status"] == "WARNING").sum()
+        )
     )
 
     c7.metric(
         "Payment Variance",
-        f"₹{variance:,.2f}"
+        money(variance)
     )
 
-    c8.metric("Audit Events", len(audit))
+    c8.metric(
+        "Audit Events",
+        len(audit)
+    )
 
     st.divider()
 
@@ -302,11 +476,16 @@ if page == "Executive Overview":
 
     with left:
 
-        status_data = runs[
-            "status"
-        ].value_counts().reset_index()
+        status_data = (
+            runs["status"]
+            .value_counts()
+            .reset_index()
+        )
 
-        status_data.columns = ["Status", "Count"]
+        status_data.columns = [
+            "Status",
+            "Count"
+        ]
 
         fig = px.pie(
             status_data,
@@ -322,6 +501,10 @@ if page == "Executive Overview":
             }
         )
 
+        fig.update_layout(
+            paper_bgcolor="white"
+        )
+
         st.plotly_chart(
             fig,
             width="stretch"
@@ -332,32 +515,55 @@ if page == "Executive Overview":
         fig = px.bar(
             runs,
             x="run_id",
-            y=["source_count", "loaded_count"],
+            y=[
+                "source_count",
+                "loaded_count"
+            ],
             barmode="group",
             title="Source vs Loaded Records",
             color_discrete_sequence=[
                 "#163E68",
                 "#00A693"
-            ]
+            ],
+            labels={
+                "run_id": "Run ID",
+                "value": "Record Count",
+                "variable": "Record Type"
+            }
         )
+
+        fig.update_xaxes(dtick=1)
 
         st.plotly_chart(
             fig,
             width="stretch"
         )
 
-    st.subheader("Incident Overview")
+    st.subheader(
+        "Ranked Incident Overview"
+    )
+
+    st.caption(
+        reliability_result["ranking"]
+    )
 
     st.dataframe(
-        incidents.drop(columns="Priority"),
+        incidents,
         hide_index=True,
         width="stretch"
     )
 
+    st.download_button(
+        "Download Incident Summary",
+        incidents.to_csv(index=False),
+        "incident_summary.csv",
+        "text/csv"
+    )
 
-# ------------------------------------
-# PIPELINE MONITORING
-# ------------------------------------
+
+# ==========================================================
+# PAGE 2 - PIPELINE MONITORING
+# ==========================================================
 
 elif page == "Pipeline Monitoring":
 
@@ -374,6 +580,7 @@ elif page == "Pipeline Monitoring":
             "loaded_count",
             "rejected_count",
             "count_difference",
+            "failed_checks",
             "health"
         ]],
         hide_index=True,
@@ -390,15 +597,23 @@ elif page == "Pipeline Monitoring":
             "FAILED": "#DC3545",
             "WARNING": "#F4A62A",
             "SUCCESS": "#008C83"
+        },
+        labels={
+            "run_id": "Run ID",
+            "count_difference": "Record Difference"
         }
     )
+
+    fig.update_xaxes(dtick=1)
 
     st.plotly_chart(
         fig,
         width="stretch"
     )
 
-    st.subheader("Consolidated Run Evidence")
+    st.subheader(
+        "Consolidated Run Evidence"
+    )
 
     st.dataframe(
         runs,
@@ -414,17 +629,63 @@ elif page == "Pipeline Monitoring":
     )
 
 
-# ------------------------------------
-# INCIDENT CONSOLE
-# ------------------------------------
+# ==========================================================
+# PAGE 3 - INCIDENT CONSOLE
+# ==========================================================
 
 elif page == "Incident Console":
 
-    st.title("Incident Operations Console")
+    st.title(
+        "Incident Operations Console"
+    )
+
+    st.success(
+        "Integrated deterministic reliability engine"
+    )
+
+    st.caption(
+        reliability_result["ranking"]
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric(
+        "Critical",
+        int(
+            (incidents["Severity"] == "Critical").sum()
+        )
+    )
+
+    c2.metric(
+        "High",
+        int(
+            (incidents["Severity"] == "High").sum()
+        )
+    )
+
+    c3.metric(
+        "Medium",
+        int(
+            (incidents["Severity"] == "Medium").sum()
+        )
+    )
+
+    c4.metric(
+        "Needs Investigation",
+        investigation_count
+    )
+
+    st.divider()
 
     severity = st.selectbox(
         "Filter by severity",
-        ["All", "Critical", "High", "Medium", "Low"]
+        [
+            "All",
+            "Critical",
+            "High",
+            "Medium",
+            "Low"
+        ]
     )
 
     filtered = incidents.copy()
@@ -435,46 +696,118 @@ elif page == "Incident Console":
             filtered["Severity"] == severity
         ]
 
+    if filtered.empty:
+
+        st.info(
+            "No matching triggered incidents."
+        )
+
     for _, row in filtered.iterrows():
+
+        incident_id = row["Incident"]
+
+        detail = engine_lookup[incident_id]
 
         with st.container(border=True):
 
             heading = (
-                f"{row['Incident']} — "
+                f"Priority {row['Priority']} | "
+                f"{incident_id} — "
                 f"{row['Summary']}"
             )
 
             if row["Severity"] == "Critical":
+
                 st.error(heading)
 
             elif row["Severity"] == "High":
+
                 st.warning(heading)
 
             else:
+
                 st.info(heading)
 
-            st.write("Severity:", row["Severity"])
-            st.write("Recovery:", row["Recovery"])
+            a, b, c = st.columns(3)
 
-            diagnosis = next(
-                d for d in diagnoses
-                if d["incident_id"] == row["Incident"]
+            a.metric(
+                "Affected Records",
+                row["Affected Records"]
             )
 
-            with st.expander("View Evidence"):
+            b.metric(
+                "Financial Exposure",
+                money(row["Exposure (INR)"])
+            )
 
-                for evidence in diagnosis["evidence_refs"]:
+            c.metric(
+                "Staging Recovery",
+                row["Recovery"]
+            )
+
+            st.write(
+                "**Run ID:**",
+                detail["run_id"]
+            )
+
+            st.write(
+                "**Severity:**",
+                row["Severity"]
+            )
+
+            st.write(
+                "**Original Incident Status:**",
+                detail["status"]
+            )
+
+            with st.expander(
+                "View Calculated Evidence"
+            ):
+
+                st.write(detail["evidence"])
+
+                st.write(
+                    "**Recommended Disposition**"
+                )
+
+                st.write(
+                    detail["recommended_disposition"]
+                )
+
+                diagnosis = diagnosis_lookup.get(
+                    incident_id, {}
+                )
+
+                st.write(
+                    "**Supporting Pipeline Logs**"
+                )
+
+                for evidence in diagnosis.get(
+                    "evidence_refs", []
+                ):
+
                     st.write("•", evidence)
 
-    st.caption(
-        "Severity uses predefined incident categories "
-        "pending reliability engine integration."
+    for detail in engine_incidents:
+
+        if detail["status"] == "NEEDS_INVESTIGATION":
+
+            st.warning(
+                f"{detail['incident_id']} — "
+                f"{detail['evidence']}"
+            )
+
+    st.download_button(
+        "Download Ranked Incident Report",
+        incidents.to_csv(index=False),
+        "ranked_incidents.csv",
+        "text/csv"
     )
 
 
-# ------------------------------------
-# ROOT CAUSE ANALYSIS
-# ------------------------------------
+# ==========================================================
+# PAGE 4 - ROOT CAUSE ANALYSIS
+# ==========================================================
 
 elif page == "Root Cause Analysis":
 
@@ -487,44 +820,82 @@ elif page == "Root Cause Analysis":
 
     selected = st.selectbox(
         "Select Incident",
-        [d["incident_id"] for d in diagnoses]
+        list(diagnosis_lookup.keys())
     )
 
-    diagnosis = next(
-        d for d in diagnoses
-        if d["incident_id"] == selected
+    diagnosis = diagnosis_lookup[selected]
+
+    engine_detail = engine_lookup.get(
+        selected, {}
     )
 
-    st.subheader(diagnosis["summary"])
+    st.subheader(
+        diagnosis["summary"]
+    )
+
+    a, b, c = st.columns(3)
+
+    a.metric(
+        "Confidence",
+        diagnosis["confidence"]
+    )
+
+    b.metric(
+        "Severity",
+        engine_detail.get(
+            "severity",
+            "Unknown"
+        )
+    )
+
+    c.metric(
+        "Affected Records",
+        engine_detail.get(
+            "affected_records"
+        )
+    )
+
+    st.divider()
+
+    st.subheader("Likely Root Cause")
 
     st.write(
-        "**Likely Cause:**",
         diagnosis["likely_cause"]
     )
 
+    st.subheader(
+        "Calculated Reliability Evidence"
+    )
+
     st.write(
-        "**Confidence:**",
-        diagnosis["confidence"]
+        engine_detail.get(
+            "evidence",
+            "Needs investigation"
+        )
     )
 
     st.subheader("Supporting Evidence")
 
     for evidence in diagnosis["evidence_refs"]:
+
         st.write("•", evidence)
 
     st.subheader("Recommended Actions")
 
     for action in diagnosis["recommended_actions"]:
+
         st.success(action)
 
     st.subheader("Potential Risks")
 
     for risk in diagnosis["risks"]:
+
         st.warning(risk)
 
     st.subheader("Next Diagnostic Checks")
 
     for check in diagnosis["next_checks"]:
+
         st.write("•", check)
 
     st.download_button(
@@ -535,99 +906,305 @@ elif page == "Root Cause Analysis":
     )
 
 
-# ------------------------------------
-# BUSINESS IMPACT
-# ------------------------------------
+# ==========================================================
+# PAGE 5 - BUSINESS IMPACT
+# ==========================================================
 
 elif page == "Business Impact":
 
     st.title("Business Impact Assessment")
 
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric(
-        "Missing Payments",
-        missing_payments
+    st.subheader(
+        "Incident-wise Business Exposure"
     )
 
-    c2.metric(
-        "Repeated Payment References",
-        duplicate_payments
+    st.info(
+        "These incidents represent independent "
+        "scenarios. Financial exposures must "
+        "not be added together."
     )
 
-    c3.metric(
-        "Payment Variance",
-        f"₹{variance:,.2f}"
-    )
-
-    st.divider()
-
-    c4, c5 = st.columns(2)
-
-    c4.metric(
-        "Expected Revenue",
-        f"₹{reconciliation['expected_amount'].sum():,.2f}"
-    )
-
-    c5.metric(
-        "Received Payments",
-        f"₹{reconciliation['received_amount'].sum():,.2f}"
-    )
-
-    issues = reconciliation[
-        (reconciliation["variance"] != 0)
-        | (reconciliation["payment_count"] != 1)
-    ]
-
-    st.subheader("Payment Discrepancies")
+    impact = incidents[[
+        "Priority",
+        "Incident",
+        "Summary",
+        "Severity",
+        "Affected Records",
+        "Exposure (INR)"
+    ]].copy()
 
     st.dataframe(
-        issues,
+        impact,
         hide_index=True,
         width="stretch"
     )
 
+    financial = impact.dropna(
+        subset=["Exposure (INR)"]
+    )
+
+    if not financial.empty:
+
+        fig = px.bar(
+            financial,
+            x="Incident",
+            y="Exposure (INR)",
+            color="Severity",
+            text="Exposure (INR)",
+            title="Financial Exposure by Incident",
+            color_discrete_map={
+                "Critical": "#DC3545",
+                "High": "#F4A62A",
+                "Medium": "#008C83",
+                "Low": "#163E68"
+            }
+        )
+
+        fig.update_traces(
+            texttemplate="₹%{text:,.2f}",
+            textposition="outside",
+            cliponaxis=False
+        )
+
+        st.plotly_chart(
+            fig,
+            width="stretch"
+        )
+
     st.download_button(
-        "Download Reconciliation Report",
-        reconciliation.to_csv(index=False),
-        "payment_reconciliation.csv",
+        "Download Business Impact Report",
+        impact.to_csv(index=False),
+        "business_impact.csv",
         "text/csv"
     )
 
+    st.divider()
 
-# ------------------------------------
-# RECOVERY PLANNER
-# ------------------------------------
+    # SCHEMA DRIFT
+
+    st.subheader("Schema Drift Detection")
+
+    schema_data = pd.DataFrame(
+        evidence_tables.get(
+            "schema_differences", []
+        )
+    )
+
+    st.write(
+        engine_lookup.get(
+            "INC-04", {}
+        ).get(
+            "evidence",
+            "Needs investigation"
+        )
+    )
+
+    st.dataframe(
+        schema_data,
+        hide_index=True,
+        width="stretch"
+    )
+
+    st.divider()
+
+    # QUALITY ASSESSMENT
+
+    st.subheader("Data Quality Assessment")
+
+    quality_data = pd.DataFrame(
+        evidence_tables.get(
+            "quality_failed_rows", []
+        )
+    )
+
+    quality_incident = engine_lookup.get(
+        "INC-06", {}
+    )
+
+    st.write(
+        quality_incident.get(
+            "evidence",
+            "Needs investigation"
+        )
+    )
+
+    if quality_incident.get("triggered"):
+
+        st.warning(
+            "Quality threshold breached. "
+            "Batch publication requires review."
+        )
+
+    with st.expander(
+        "View Invalid Records"
+    ):
+
+        st.dataframe(
+            quality_data,
+            hide_index=True,
+            width="stretch"
+        )
+
+    # ADDITIONAL INCIDENT EVIDENCE
+
+    with st.expander("Missing Orders"):
+
+        st.dataframe(
+            pd.DataFrame(
+                evidence_tables.get(
+                    "missing_orders", []
+                )
+            ),
+            hide_index=True,
+            width="stretch"
+        )
+
+    with st.expander("Duplicate Orders"):
+
+        st.dataframe(
+            pd.DataFrame(
+                evidence_tables.get(
+                    "duplicate_orders", []
+                )
+            ),
+            hide_index=True,
+            width="stretch"
+        )
+
+    with st.expander("Late-arriving Records"):
+
+        st.dataframe(
+            pd.DataFrame(
+                evidence_tables.get(
+                    "late_records", []
+                )
+            ),
+            hide_index=True,
+            width="stretch"
+        )
+
+    st.divider()
+
+    # PAYMENT RECONCILIATION
+
+    st.subheader("Payment Reconciliation")
+
+    if payment_available:
+
+        gross_col, net_col = st.columns(2)
+
+        gross_col.metric(
+            "Gross Payment Discrepancy",
+            money(gross_exposure)
+        )
+
+        net_col.metric(
+            "Net Payment Variance",
+            money(variance)
+        )
+
+        st.write("")
+
+        c1, c2 = st.columns(2)
+
+        c1.metric(
+            "Missing Payments",
+            missing_payments
+        )
+
+        c2.metric(
+            "Orders With Multiple Payments",
+            duplicate_payments
+        )
+
+        st.write("")
+
+        c3, c4 = st.columns(2)
+
+        c3.metric(
+            "Expected Revenue",
+            money(expected_revenue)
+        )
+
+        c4.metric(
+            "Received Payments",
+            money(received_revenue)
+        )
+
+        st.subheader(
+            "Payment Discrepancies"
+        )
+
+        st.dataframe(
+            issues,
+            hide_index=True,
+            width="stretch"
+        )
+
+        st.download_button(
+            "Download Reconciliation Report",
+            reconciliation.to_csv(index=False),
+            "payment_reconciliation.csv",
+            "text/csv"
+        )
+
+    else:
+
+        st.warning(
+            "Payment evidence unavailable. "
+            "Needs investigation."
+        )
+
+
+# ==========================================================
+# PAGE 6 - RECOVERY PLANNER
+# ==========================================================
 
 elif page == "Recovery Planner":
 
-    st.title("Recovery Recommendation Planner")
+    st.title(
+        "Recovery Recommendation Planner"
+    )
 
     selected = st.selectbox(
         "Select Incident",
-        [p["incident_id"] for p in plans]
+        list(plan_lookup.keys())
     )
 
-    plan = next(
-        p for p in plans
-        if p["incident_id"] == selected
-    )
+    plan = plan_lookup[selected]
 
-    st.subheader(plan["recovery_purpose"])
+    st.subheader(
+        plan["recovery_purpose"]
+    )
 
     st.write(
         "Current recovery status:",
         recovery_status(selected)
     )
 
+    detail = engine_lookup.get(
+        selected, {}
+    )
+
+    st.info(
+        detail.get(
+            "recommended_disposition",
+            "Needs investigation"
+        )
+    )
+
     for step in plan["steps"]:
 
         with st.expander(
-            f"Step {step['step']} — {step['action']}",
+            f"Step {step['step']} — "
+            f"{step['action']}",
             expanded=True
         ):
 
-            st.write("Purpose:", step["purpose"])
+            st.write(
+                "Purpose:",
+                step["purpose"]
+            )
 
             st.write(
                 "Precondition:",
@@ -639,23 +1216,45 @@ elif page == "Recovery Planner":
                 step["expected_result"]
             )
 
-            st.write("Risk:", step["risk"])
+            st.write(
+                "Risk:",
+                step["risk"]
+            )
 
-            st.write("Rollback:", step["rollback"])
+            st.write(
+                "Rollback:",
+                step["rollback"]
+            )
 
             if step["approval_required"]:
-                st.warning("Human approval required")
+
+                st.warning(
+                    "Human approval required"
+                )
+
             else:
-                st.info("Read-only operation")
+
+                st.info(
+                    "Read-only operation"
+                )
+
+    st.download_button(
+        "Download Recovery Plan",
+        json.dumps(plan, indent=4),
+        f"{selected}_recovery_plan.json",
+        "application/json"
+    )
 
 
-# ------------------------------------
-# RECOVERY SIMULATOR
-# ------------------------------------
+# ==========================================================
+# PAGE 7 - RECOVERY SIMULATOR
+# ==========================================================
 
 elif page == "Recovery Simulator":
 
-    st.title("Controlled Recovery Simulator")
+    st.title(
+        "Controlled Recovery Simulator"
+    )
 
     st.warning(
         "All recovery operations are restricted "
@@ -667,24 +1266,66 @@ elif page == "Recovery Simulator":
         list(ACTIONS.keys())
     )
 
-    selected_plan = next(
-        p for p in plans
-        if p["incident_id"] == selected
-    )
+    selected_plan = plan_lookup.get(selected)
+
+    if selected_plan is None:
+
+        st.error(
+            "Recovery plan unavailable."
+        )
+
+        st.stop()
 
     step = selected_plan["steps"][1]
 
-    st.write("Action:", step["action"])
-    st.write("Risk:", step["risk"])
-    st.write("Rollback:", step["rollback"])
+    st.write(
+        "Action:",
+        step["action"]
+    )
+
+    st.write(
+        "Risk:",
+        step["risk"]
+    )
+
+    st.write(
+        "Rollback:",
+        step["rollback"]
+    )
 
     if step["approval_required"] is not True:
-        st.error("Invalid approval configuration")
+
+        st.error(
+            "Invalid approval configuration"
+        )
+
         st.stop()
 
-    with st.form("approval_form", clear_on_submit=True):
+    detail = engine_lookup.get(
+        selected, {}
+    )
 
-        approver = st.text_input("Approver Name")
+    eligible = (
+        detail.get("triggered") is True
+        and detail.get("status")
+        != "NEEDS_INVESTIGATION"
+    )
+
+    if not eligible:
+
+        st.warning(
+            "Recovery unavailable without "
+            "confirmed incident evidence."
+        )
+
+    with st.form(
+        "approval_form",
+        clear_on_submit=True
+    ):
+
+        approver = st.text_input(
+            "Approver Name"
+        )
 
         approval = st.checkbox(
             "I approve this local recovery simulation",
@@ -692,13 +1333,23 @@ elif page == "Recovery Simulator":
         )
 
         submitted = st.form_submit_button(
-            "Submit Recovery Decision"
+            "Submit Recovery Decision",
+            disabled=not eligible
         )
 
     if submitted:
 
         if not approver.strip():
-            st.error("Enter the approver name.")
+
+            st.error(
+                "Enter the approver name."
+            )
+
+        elif not eligible:
+
+            st.error(
+                "Incident evidence is insufficient."
+            )
 
         else:
 
@@ -711,26 +1362,35 @@ elif page == "Recovery Simulator":
                 )
 
                 if result["status"] == "RESOLVED":
-                    st.success(result["status"])
+
+                    st.success(
+                        result["status"]
+                    )
 
                 else:
-                    st.info(result["status"])
+
+                    st.info(
+                        result["status"]
+                    )
 
                 st.json(result)
 
             except Exception as error:
+
                 st.error(str(error))
 
     st.divider()
 
-    st.subheader("Before and After Verification")
+    st.subheader(
+        "Before and After Verification"
+    )
 
     comparison = []
 
     for incident, action in ACTIONS.items():
 
         registry = (
-            OUTPUT / "mission_f"
+            RECOVERY
             / batch_id
             / action
             / "registry.json"
@@ -741,17 +1401,33 @@ elif page == "Recovery Simulator":
             record = load_json(registry)
 
             comparison.append({
+
                 "Incident": incident,
-                "Before": record["before"]["rows"],
-                "After": record["after"]["rows"],
-                "Missing After": record["after"]["missing"],
-                "Duplicates After": record["after"]["duplicates"],
+
+                "Before": record[
+                    "before"
+                ]["rows"],
+
+                "After": record[
+                    "after"
+                ]["rows"],
+
+                "Missing After": record[
+                    "after"
+                ]["missing"],
+
+                "Duplicates After": record[
+                    "after"
+                ]["duplicates"],
+
                 "Status": record["status"]
             })
 
     if comparison:
 
-        comparison_df = pd.DataFrame(comparison)
+        comparison_df = pd.DataFrame(
+            comparison
+        )
 
         st.dataframe(
             comparison_df,
@@ -776,41 +1452,71 @@ elif page == "Recovery Simulator":
             width="stretch"
         )
 
-
-# ------------------------------------
-# AUDIT HISTORY
-# ------------------------------------
-
-elif page == "Audit History":
-
-    st.title("Approval and Audit History")
-
-    if audit.empty:
-
-        st.info("No recovery events recorded.")
+        st.download_button(
+            "Download Recovery Verification",
+            comparison_df.to_csv(index=False),
+            "recovery_verification.csv",
+            "text/csv"
+        )
 
     else:
 
-        c1, c2, c3 = st.columns(3)
+        st.info(
+            "No recovery simulations completed yet."
+        )
+
+
+# ==========================================================
+# PAGE 8 - AUDIT HISTORY
+# ==========================================================
+
+elif page == "Audit History":
+
+    st.title(
+        "Approval and Audit History"
+    )
+
+    if audit.empty:
+
+        st.info(
+            "No recovery events recorded."
+        )
+
+    else:
+
+        c1, c2, c3, c4 = st.columns(4)
 
         c1.metric(
             "Blocked",
-            int((audit["status"] == "BLOCKED").sum())
+            int(
+                audit["status"]
+                .str.startswith("BLOCKED")
+                .sum()
+            )
         )
 
         c2.metric(
             "Resolved",
-            int((audit["status"] == "RESOLVED").sum())
+            int(
+                (audit["status"] == "RESOLVED").sum()
+            )
         )
 
         c3.metric(
             "Skipped",
             int(
-                audit["status"].str.startswith(
-                    "SKIPPED"
-                ).sum()
+                audit["status"]
+                .str.startswith("SKIPPED")
+                .sum()
             )
         )
+
+        c4.metric(
+            "Total Events",
+            len(audit)
+        )
+
+        st.divider()
 
         st.subheader("Execution History")
 
@@ -824,6 +1530,36 @@ elif page == "Audit History":
                 "batch"
             ]],
             hide_index=True,
+            width="stretch"
+        )
+
+        audit_summary = (
+            audit["status"]
+            .value_counts()
+            .reset_index()
+        )
+
+        audit_summary.columns = [
+            "Status",
+            "Count"
+        ]
+
+        fig = px.pie(
+            audit_summary,
+            names="Status",
+            values="Count",
+            hole=0.60,
+            title="Recovery Decision Distribution",
+            color="Status",
+            color_discrete_map={
+                "BLOCKED": "#DC3545",
+                "RESOLVED": "#008C83",
+                "SKIPPED - already verified": "#F4A62A"
+            }
+        )
+
+        st.plotly_chart(
+            fig,
             width="stretch"
         )
 
