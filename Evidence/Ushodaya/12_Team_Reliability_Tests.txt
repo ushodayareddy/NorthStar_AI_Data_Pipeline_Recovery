@@ -1,0 +1,135 @@
+test_01_all_six_and_severity (test_reliability.ReliabilityTests.test_01_all_six_and_severity) ... ok
+test_02_partial_exact_keys_and_impact (test_reliability.ReliabilityTests.test_02_partial_exact_keys_and_impact) ... ok
+test_03_retry_exact_dups_and_financial (test_reliability.ReliabilityTests.test_03_retry_exact_dups_and_financial) ... ok
+test_04_payment_exact_totals_and_references (test_reliability.ReliabilityTests.test_04_payment_exact_totals_and_references) ... ok
+test_05_schema_rename_candidate (test_reliability.ReliabilityTests.test_05_schema_rename_candidate) ... ok
+test_06_late_watermark_boundary (test_reliability.ReliabilityTests.test_06_late_watermark_boundary) ... ok
+test_07_quality_union_and_breach (test_reliability.ReliabilityTests.test_07_quality_union_and_breach) ... ok
+test_08_threshold_equal_and_change (test_reliability.ReliabilityTests.test_08_threshold_equal_and_change) ... ok
+test_09_no_duplicate_after_dedup (test_reliability.ReliabilityTests.test_09_no_duplicate_after_dedup) ... ok
+test_10_conflicting_duplicate_not_valued (test_reliability.ReliabilityTests.test_10_conflicting_duplicate_not_valued) ... ok
+test_11_partial_recovered_clear (test_reliability.ReliabilityTests.test_11_partial_recovered_clear) ... ok
+test_12_type_change_and_add_only (test_reliability.ReliabilityTests.test_12_type_change_and_add_only) ... ok
+test_13_payment_exact_cents_and_orphan_and_reused_id (test_reliability.ReliabilityTests.test_13_payment_exact_cents_and_orphan_and_reused_id) ... ok
+test_14_payment_balanced_clear (test_reliability.ReliabilityTests.test_14_payment_balanced_clear) ... ok
+test_15_missing_evidence_is_not_fabricated (test_reliability.ReliabilityTests.test_15_missing_evidence_is_not_fabricated) ... ok
+test_16_metadata_disagreement_flagged (test_reliability.ReliabilityTests.test_16_metadata_disagreement_flagged) ... ok
+test_17_raw_unchanged_and_reports (test_reliability.ReliabilityTests.test_17_raw_unchanged_and_reports) ... ERROR
+test_18_schema_valid_clear (test_reliability.ReliabilityTests.test_18_schema_valid_clear) ... ok
+test_19_missing_malformed_config_isolated (test_reliability.ReliabilityTests.test_19_missing_malformed_config_isolated) ... ok
+test_20_sidecar_failures_preserve_independent_findings (test_reliability.ReliabilityTests.test_20_sidecar_failures_preserve_independent_findings) ... ok
+test_21_contradictory_task_and_quality_evidence (test_reliability.ReliabilityTests.test_21_contradictory_task_and_quality_evidence) ... ok
+test_22_nonmissing_partial_affected_union (test_reliability.ReliabilityTests.test_22_nonmissing_partial_affected_union) ... ok
+test_23_partial_report_write_preserves_prior_generation (test_reliability.ReliabilityTests.test_23_partial_report_write_preserves_prior_generation) ... ERROR
+test_24_concurrent_report_generations (test_reliability.ReliabilityTests.test_24_concurrent_report_generations) ... ERROR
+test_25_frozen_snapshot_between_rules (test_reliability.ReliabilityTests.test_25_frozen_snapshot_between_rules) ... ok
+test_26_detect_change_while_capturing (test_reliability.ReliabilityTests.test_26_detect_change_while_capturing) ... ok
+test_27_schema_range_and_precision (test_reliability.ReliabilityTests.test_27_schema_range_and_precision) ... ok
+test_28_spreadsheet_formula_neutralized (test_reliability.ReliabilityTests.test_28_spreadsheet_formula_neutralized) ... ERROR
+test_29_symlink_protects_raw_input (test_reliability.ReliabilityTests.test_29_symlink_protects_raw_input) ... ok
+test_30_unknown_payment_status_not_confirmed_missing (test_reliability.ReliabilityTests.test_30_unknown_payment_status_not_confirmed_missing) ... ok
+test_31_large_monetary_values_exact (test_reliability.ReliabilityTests.test_31_large_monetary_values_exact) ... ok
+test_32_unknown_schema_type_alongside_drift (test_reliability.ReliabilityTests.test_32_unknown_schema_type_alongside_drift) ... ok
+test_33_extra_payload_columns_do_not_mimic_drift (test_reliability.ReliabilityTests.test_33_extra_payload_columns_do_not_mimic_drift) ... ok
+test_34_terminal_controls_visible_not_executable (test_reliability.ReliabilityTests.test_34_terminal_controls_visible_not_executable) ... usage: reliability.py [-h] [--input INPUT] [--output OUTPUT]
+                      [--incident {INC-01,INC-02,INC-03,INC-04,INC-05,INC-06}]
+reliability.py: error: refusing linked report destination: /var
+ERROR
+test_35_malformed_sidecar_and_input_path_guard (test_reliability.ReliabilityTests.test_35_malformed_sidecar_and_input_path_guard) ... ok
+
+======================================================================
+ERROR: test_17_raw_unchanged_and_reports (test_reliability.ReliabilityTests.test_17_raw_unchanged_and_reports)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/test_reliability.py", line 241, in test_17_raw_unchanged_and_reports
+    folder = r.write_reports(out,folder, input_dir=self.root)
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 714, in write_reports
+    reject_links(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 703, in reject_links
+    raise ValueError(f"refusing linked report destination: {part}")
+ValueError: refusing linked report destination: /var
+
+======================================================================
+ERROR: test_23_partial_report_write_preserves_prior_generation (test_reliability.ReliabilityTests.test_23_partial_report_write_preserves_prior_generation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/test_reliability.py", line 309, in test_23_partial_report_write_preserves_prior_generation
+    previous=r.write_reports(out,folder,input_dir=self.root)
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 714, in write_reports
+    reject_links(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 703, in reject_links
+    raise ValueError(f"refusing linked report destination: {part}")
+ValueError: refusing linked report destination: /var
+
+======================================================================
+ERROR: test_24_concurrent_report_generations (test_reliability.ReliabilityTests.test_24_concurrent_report_generations)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/test_reliability.py", line 330, in test_24_concurrent_report_generations
+    runs=[f.result() for f in futures]
+          ~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 714, in write_reports
+    reject_links(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 703, in reject_links
+    raise ValueError(f"refusing linked report destination: {part}")
+ValueError: refusing linked report destination: /var
+
+======================================================================
+ERROR: test_28_spreadsheet_formula_neutralized (test_reliability.ReliabilityTests.test_28_spreadsheet_formula_neutralized)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/test_reliability.py", line 386, in test_28_spreadsheet_formula_neutralized
+    folder=r.write_reports(out,Path(self.tmp.name)/"reports")
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 714, in write_reports
+    reject_links(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 703, in reject_links
+    raise ValueError(f"refusing linked report destination: {part}")
+ValueError: refusing linked report destination: /var
+
+======================================================================
+ERROR: test_34_terminal_controls_visible_not_executable (test_reliability.ReliabilityTests.test_34_terminal_controls_visible_not_executable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 756, in main
+    root = write_reports(result, dest, input_dir=src)
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 714, in write_reports
+    reject_links(root)
+    ~~~~~~~~~~~~^^^^^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 703, in reject_links
+    raise ValueError(f"refusing linked report destination: {part}")
+ValueError: refusing linked report destination: /var
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/test_reliability.py", line 467, in test_34_terminal_controls_visible_not_executable
+    self.assertEqual(r.main(),0)
+                     ~~~~~~^^
+  File "/Users/knikhil/Desktop/NorthStar_Jyothsna_Review/reliability.py", line 758, in main
+    parser.error(terminal_text(exc))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 2785, in error
+    self.exit(2, _('%(prog)s: error: %(message)s\n') % args)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 2772, in exit
+    _sys.exit(status)
+    ~~~~~~~~~^^^^^^^^
+SystemExit: 2
+
+----------------------------------------------------------------------
+Ran 35 tests in 1.005s
+
+FAILED (errors=5)
