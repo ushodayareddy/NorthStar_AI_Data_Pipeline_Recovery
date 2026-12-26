@@ -1,0 +1,7 @@
+run_id,pipeline_name,start_time,end_time,status,source_count,processed_count,rejected_count,loaded_count,duration_minutes,rows_read,rows_written,failed_stage,log_messages,error_count,failed_checks,count_difference,count_status,health
+1,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,FAILED,500,500,0,320,5.0,500,320,load,Load interrupted,1,0,180,SHORT LOAD,ATTENTION REQUIRED
+2,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,WARNING,500,500,0,1000,5.0,500,1000,,Timeout then retry,0,0,-500,EXCESS LOAD,ATTENTION REQUIRED
+3,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,WARNING,500,500,0,491,5.0,500,491,,Settlement discrepancy,0,0,9,SHORT LOAD,ATTENTION REQUIRED
+4,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,FAILED,500,500,0,0,5.0,500,0,ingest,Missing required column,1,0,500,SHORT LOAD,ATTENTION REQUIRED
+5,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,WARNING,500,500,0,495,5.0,500,495,,Older events excluded,0,0,5,SHORT LOAD,ATTENTION REQUIRED
+6,orders,2026-12-26 08:00:00,2026-12-26 08:05:00,SUCCESS,500,500,0,500,5.0,500,500,,Invalid quantities,0,15,0,MATCHED,ATTENTION REQUIRED
