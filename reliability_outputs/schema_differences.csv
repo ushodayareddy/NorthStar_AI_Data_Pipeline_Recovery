@@ -1,0 +1,3 @@
+field,expected_type,received_type,difference
+quantity,int64,,REMOVED
+qty,,int64,ADDED
