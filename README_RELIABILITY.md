@@ -21,7 +21,7 @@ python reliability.py --incident INC-06
 
 Python 3.10+ is sufficient; the reliability module uses only the standard library. No API key, Java, Spark, database, or package installation is required. The original shared web app may still require pandas. Do not execute generate.py against the team's shared inputs; that script overwrites the fixture directory.
 
-The CLI calculates all six rules each time. --incident adds compact evidence and metrics for one rule (full IDs are in CSV/JSON). The default report directory is reliability_outputs/; --input and --output accept paths. Reports may be regenerated, not raw fixtures. Each test uses a disposable copy. A missing or invalid scenario file produces a NEEDS_INVESTIGATION status instead of guessed impact; the CLI exits nonzero when this occurs.
+The CLI calculates all six rules each time. --incident adds compact evidence and metrics for one rule (full IDs are in CSV/JSON). The default report container is reliability_outputs/; --input and --output accept paths. Each execution publishes a fresh, immutable run-<UUID>/ subdirectory and prints its exact location; use the returned generation path, not the historical root reference files. Raw fixtures are never regenerated. Each test uses a disposable copy. A missing or invalid scenario file produces a NEEDS_INVESTIGATION status instead of guessed impact; the CLI exits nonzero when this occurs.
 
 ## Verified incident results (shared B26 fixtures)
 
@@ -34,10 +34,10 @@ The CLI calculates all six rules each time. --incident adds compact evidence and
 | INC-05 | Five orders dated 2026-12-20 are strictly before watermark 2026-12-24; 500.00 order value potentially missed | Medium |
 | INC-06 | 15 invalid quantity rows out of 500, 3.00% vs 2.00% threshold; 485 otherwise valid candidates; HOLD_BATCH | High |
 
-The six scenarios share one source and are independent. Never sum these values into one total loss. All monetary values use exact Decimal arithmetic and synthetic amount units (the starter dashboard presents rupees). Financial_impact_magnitude is absolute missing/duplicate/late exposure, or gross payment discrepancy (shortfalls plus excess, not the signed net).
+The six scenarios share one source and are independent. Never sum these values into one total loss. All monetary values use exact integer minor-unit arithmetic and synthetic amount units (the starter dashboard presents rupees). Financial_impact_magnitude is absolute missing/duplicate/late exposure, or gross payment discrepancy (shortfalls plus excess, not the signed net).
 
 ### Reconciliation: distinguish references from repeated captures
-All baseline orders are assumed paid (the starter has no order payment-status column). Each expected order amount is quantity × unit_price − discount; discount is an absolute line amount. Aggregate only successful payment rows, including all captures as recorded. Compare each order ID and include orphan payment orders in an outer-key union. Do not silently drop repeated captures or deduplicate actual payment IDs when calculating the raw discrepancy.
+All baseline orders are assumed paid (the starter has no order payment-status column). Each expected order amount is quantity × unit_price − discount; discount is an absolute line amount. Aggregate only documented successful payment rows (case-insensitive success), including all captures as recorded. The supported non-success value is failed; any other status requires contract confirmation. Known-success totals are provisional when an unknown status appears, and the affected order is not counted as confirmed missing solely on that basis. Compare each order ID and include orphan payment orders in an outer-key union. Do not silently drop repeated captures or deduplicate actual payment IDs when calculating the raw discrepancy.
 
 - Missing successful payments: order IDs 491–500 (10 orders, 1,000.00).
 - Underpayment: order 1, expected 100.00 / actual 80.00 / short 20.00.
@@ -56,11 +56,11 @@ All baseline orders are assumed paid (the starter has no order payment-status co
 - Low / CLEAR means the rule has not triggered, not a recovery claim. NEEDS_INVESTIGATION means incomplete/inconsistent evidence and must not be treated as resolved. The engine uses severity, affected-record count, known absolute financial exposure and incident ID for deterministic ranking. Affected records are rule-specific (schema at-risk rows are not proven lost; duplicate count is extra rows); this is a simple ordering rather than a calibrated cross-pipeline risk score. The source does not supply pipeline criticality.
 
 ### Quality and schema limitations
-Checks include positive integral quantity, ISO date, order/customer ID presence, and product references against provided inventory product IDs. No customer master is supplied, so customer referential validity cannot be established; only customer-ID presence is checked. Aggregate failures count each invalid source row once even if multiple rules fail. A technically SUCCESS run can still breach quality. Input contract data types are compared to observed nonblank CSV values (int64, float64, bool, object); all-blank fields are unverified, not fabricated. Type inference is a CSV demo heuristic; owner-confirmed schema mapping is required before recovery. Late records are candidates for backfill based on event date and aggregate run metadata; the starter has no separate persisted target file for this scenario, so absence of individual keys must be verified downstream.
+Checks include positive integral quantity, ISO date, order/customer ID presence, and product references against provided inventory product IDs. No customer master is supplied, so customer referential validity cannot be established; only customer-ID presence is checked. Aggregate failures count each invalid source row once even if multiple rules fail. A technically SUCCESS run can still breach quality. Input contract data types are compared to observed nonblank CSV values (int64, float64, bool, object); all-blank fields are unverified, not fabricated. Type inference is a CSV demo heuristic; signed int64 limits and float64 finite-range/decimal round-trip checks prevent silently incompatible values. Unverified fields always require investigation. Owner-confirmed schema mapping is required before recovery. Late records are candidates for backfill based on event date and aggregate run metadata; the starter has no separate persisted target file for this scenario, so absence of individual keys must be verified downstream.
 
-## Output files
+## Output files (within each new run directory)
 
-| Path under reliability_outputs/ | Contents |
+| Path under reliability_outputs/run-<UUID>/ | Contents |
 |---|---|
 | incident_report.json | Ranked incidents, rule metrics, run/task/log/quality evidence, disposition and evidence references |
 | incident_summary.csv | Concise ranked incident list |
@@ -99,3 +99,26 @@ Copy these into the team repository root on your own branch:
 - Screenshots/Jyothsna/ (nine genuine Windows screenshots included)
 
 The input/ directory is intentionally omitted from this contribution-only archive. Use the existing team fixtures; do not replace or duplicate them. Do not overwrite teammates' README, app.py, tests, recovery files, or CI. Suggested branch: jyothsna-reliability-module. Create a PR to main and leave open for review.
+
+
+## Sourcery review corrections (follow-up)
+
+All 14 findings from PR #1 were addressed in the correction package. The original 18 tests were retained (test 17 now uses the returned generation path); 17 regression tests were added. **35/35 tests passed in the development reference environment** with the original six incident results and all original metric values unchanged. See SOURCERY_REVIEW_RESPONSE.md for the mapping and genuine test log. The earlier 18-test Windows screenshots remain historical evidence; a fresh Windows rerun and GitHub re-review are required.
+
+- Inputs are captured twice and compared before all rules share immutable bytes. Changed captures fail closed; producers must still supply a stable batch, because a file-based snapshot is not a transactional lock against all external writes.
+- Configuration errors affect only watermark/quality rules; missing ancillary evidence is reported separately. Partial-load and quality metadata disagreements trigger investigation.
+- CSV exports escape formula-leading text; the in-memory evidence remains unchanged. CLI escapes control/format characters.
+- Report publication uses a new private staging directory, exclusive file creation, and same-volume directory rename; each run has its own unique folder. Old reference reports at the container root remain unchanged. Do not read them as the latest run. No shared latest pointer is maintained. Linked report destinations (including Windows reparse points) are rejected; use a trusted output directory. Pass input_dir to write_reports() to enforce the output/input separation at API level.
+- Monetary inputs that exceed the documented 1,000-digit/exponent bounds or contain sub-cent amounts are rejected as unverified rather than rounded. Float64 round-trip checks use its shortest decimal spelling, not exact binary representation.
+- On Windows, if symlink creation is not permitted, the dedicated regression test may be skipped. It passed in the development environment; do not disable security settings to run it.
+
+For integrations that read files rather than analyze(), migrate to the returned report path:
+
+```python
+from reliability import analyze, write_reports
+result = analyze("input")
+generation = write_reports(result, "reliability_outputs", input_dir="input")
+report = generation / "incident_report.json"
+```
+
+Upload these correction files to the same existing branch, jyothsna-reliability-module, rather than opening a new PR.

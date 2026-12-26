@@ -4,6 +4,11 @@ Uses disposable copies for modified scenarios. Never modifies shared inputs.
 Run from NorthStar: python -m unittest -v test_reliability
 """
 import csv
+import io
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
+from unittest.mock import patch
 import hashlib
 import json
 import shutil
@@ -233,7 +238,7 @@ class ReliabilityTests(unittest.TestCase):
         before=digest_tree(self.root)
         out=self.analyze()
         folder=Path(self.tmp.name)/"reports"
-        r.write_reports(out,folder)
+        folder = r.write_reports(out,folder, input_dir=self.root)
         self.assertEqual(before,digest_tree(self.root))
         self.assertEqual(len(list(folder.iterdir())),8)
         self.assertEqual(json.loads((folder/"incident_report.json").read_text())["incident_count"],6)
@@ -245,6 +250,236 @@ class ReliabilityTests(unittest.TestCase):
         x=by_id(self.analyze(),4)
         self.assertFalse(x["triggered"])
         self.assertEqual(x["metrics"]["schema_difference_count"],0)
+
+
+    # Regression tests for all 14 Sourcery findings.
+    def test_19_missing_malformed_config_isolated(self):
+        cfg=self.root/"pipeline_config.json"
+        cfg.unlink()
+        for content in (None,"{broken","[]"):
+            if content is not None:
+                cfg.write_text(content)
+            out=self.analyze()
+            self.assertEqual(out["incident_count"],4)
+            self.assertEqual(out["needs_investigation_count"],2)
+            self.assertEqual(by_id(out,1)["metrics"]["missing_order_count"],180)
+
+    def test_20_sidecar_failures_preserve_independent_findings(self):
+        for file in ("pipeline_tasks.csv","pipeline_logs.csv","data_quality_results.csv"):
+            (self.root/file).unlink()
+        out=self.analyze()
+        self.assertEqual(out["incident_count"],6)
+        self.assertEqual(out["needs_investigation_count"],2)
+        self.assertIn("logs",by_id(out,3)["run_evidence"]["evidence_errors"])
+        self.assertEqual(by_id(out,3)["metrics"]["expected_minus_received"],"920.00")
+        self.assertEqual(by_id(out,1)["status"],"NEEDS_INVESTIGATION")
+        self.assertEqual(by_id(out,6)["status"],"NEEDS_INVESTIGATION")
+
+    def test_21_contradictory_task_and_quality_evidence(self):
+        def task(c,rows):
+            rows[0]["task_status"]="SUCCESS"
+            return c,rows
+        def quality(c,rows):
+            rows[-1]["failed_count"]="0"
+            rows[-1]["status"]="PASS"
+            return c,rows
+        rewrite(self.root/"pipeline_tasks.csv",task)
+        rewrite(self.root/"data_quality_results.csv",quality)
+        out=self.analyze()
+        self.assertFalse(by_id(out,1)["metrics"]["task_matches_snapshot"])
+        self.assertEqual(by_id(out,1)["status"],"NEEDS_INVESTIGATION")
+        self.assertEqual(by_id(out,6)["metrics"]["failed_rows"],15)
+        self.assertEqual(by_id(out,6)["status"],"NEEDS_INVESTIGATION")
+
+    def test_22_nonmissing_partial_affected_union(self):
+        shutil.copyfile(self.root/"orders_batch.csv",self.root/"partial.csv")
+        def change(c,rows):
+            rows[0]["unit_price"]="101"
+            rows.append(dict(rows[1]))
+            rows.append(dict(rows[2],order_id="9999"))
+            return c,rows
+        rewrite(self.root/"partial.csv",change)
+        x=by_id(self.analyze(),1)
+        self.assertEqual(x["metrics"]["missing_order_count"],0)
+        self.assertEqual(x["affected_records"],3)
+
+    def test_23_partial_report_write_preserves_prior_generation(self):
+        out=self.analyze()
+        folder=Path(self.tmp.name)/"reports"
+        previous=r.write_reports(out,folder,input_dir=self.root)
+        before=digest_tree(previous)
+        actual=r.write_csv
+        def fail(path,rows,columns):
+            if path.name=="payment_reconciliation.csv":
+                raise OSError("simulated failure")
+            return actual(path,rows,columns)
+        with patch.object(r,"write_csv",side_effect=fail):
+            with self.assertRaises(OSError):
+                r.write_reports(out,folder,input_dir=self.root)
+        self.assertEqual(list(folder.iterdir()),[previous])
+        self.assertEqual(digest_tree(previous),before)
+
+    def test_24_concurrent_report_generations(self):
+        first=self.analyze()
+        second=json.loads(json.dumps(first))
+        first["batch_id"]="first"
+        second["batch_id"]="second"
+        folder=Path(self.tmp.name)/"reports"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(r.write_reports,x,folder,input_dir=self.root) for x in (first,second)]
+            runs=[f.result() for f in futures]
+        self.assertNotEqual(*runs)
+        for run,label in zip(runs,("first","second")):
+            self.assertEqual(len(list(run.iterdir())),8)
+            self.assertEqual(json.loads((run/"incident_report.json").read_text())["batch_id"],label)
+
+    def test_25_frozen_snapshot_between_rules(self):
+        original=r.partial
+        def mutate(root,ctx):
+            out=original(root,ctx)
+            def change(c,rows):
+                rows[0]["unit_price"]="999"
+                return c,rows
+            rewrite(self.root/"orders_batch.csv",change)
+            return out
+        with patch.object(r,"partial",side_effect=mutate):
+            out=self.analyze()
+        self.assertEqual(by_id(out,2)["metrics"]["confirmed_extra_sales_value"],"50000.00")
+        self.assertEqual(by_id(out,3)["metrics"]["expected_total"],"50000.00")
+
+    def test_26_detect_change_while_capturing(self):
+        original=Path.read_bytes
+        reads=0
+        def changing(path):
+            nonlocal reads
+            value=original(path)
+            if path == self.root/"orders_batch.csv":
+                reads+=1
+                if reads==2:
+                    return value+b"changed"
+            return value
+        with patch.object(Path,"read_bytes",changing):
+            out=self.analyze()
+        self.assertEqual(out["needs_investigation_count"],6)
+        self.assertEqual(out["incident_count"],0)
+
+    def test_27_schema_range_and_precision(self):
+        self.assertEqual(r.infer_type(["9223372036854775807"]),"int64")
+        self.assertNotEqual(r.infer_type(["9223372036854775808"]),"int64")
+        self.assertNotEqual(r.infer_type(["1e999"]),"float64")
+        self.assertNotEqual(r.infer_type(["1e-999"]),"float64")
+        self.assertNotEqual(r.infer_type(["1.234567890123456789"]),"float64")
+        self.assertEqual(r.infer_type(["0.1","1.25"]),"float64")
+        shutil.copyfile(self.root/"orders_batch.csv",self.root/"drift.csv")
+        def change(c,rows):
+            rows[0]["quantity"]="9223372036854775808"
+            return c,rows
+        rewrite(self.root/"drift.csv",change)
+        self.assertIn("quantity",by_id(self.analyze(),4)["metrics"]["type_changed_columns"])
+
+    def test_28_spreadsheet_formula_neutralized(self):
+        def change(c,rows):
+            rows[0]["source_system"]="=1+1"
+            return c,rows
+        rewrite(self.root/"quality.csv",change)
+        out=self.analyze()
+        folder=r.write_reports(out,Path(self.tmp.name)/"reports")
+        _,rows=csv_data(folder/"quality_failed_rows.csv")
+        self.assertEqual(rows[0]["source_system"],"'=1+1")
+        self.assertEqual(out["evidence_tables"]["quality_failed_rows"][0]["source_system"],"=1+1")
+        for value in ("+1+2","-1+2","@SUM(A1)","  =1+1","\t=1+1","\ufeff=1+1"):
+            self.assertEqual(r.spreadsheet_cell(value),"'"+value)
+        self.assertEqual(r.spreadsheet_cell("-1"),"-1")
+
+    def test_29_symlink_protects_raw_input(self):
+        folder=Path(self.tmp.name)/"reports"
+        folder.mkdir()
+        target=self.root/"orders_batch.csv"
+        before=target.read_bytes()
+        link=folder/"incident_report.json"
+        try:
+            link.symlink_to(target)
+        except (OSError,NotImplementedError):
+            self.skipTest("OS disallows symlinks (may require Windows Developer Mode/admin)")
+        with self.assertRaises(ValueError):
+            r.write_reports(self.analyze(),folder,input_dir=self.root)
+        self.assertEqual(target.read_bytes(),before)
+        self.assertTrue(link.is_symlink())
+
+    def test_30_unknown_payment_status_not_confirmed_missing(self):
+        def change(c,rows):
+            rows[0]["payment_status"]="settled"
+            return c,rows
+        rewrite(self.root/"payments_batch.csv",change)
+        out=self.analyze()
+        x=by_id(out,3)
+        self.assertEqual(x["status"],"NEEDS_INVESTIGATION")
+        self.assertIsNone(x["financial_impact_magnitude"])
+        self.assertTrue(x["metrics"]["totals_provisional"])
+        self.assertNotIn("1",x["metrics"]["missing_order_ids"])
+        self.assertEqual(x["metrics"]["unrecognized_status_order_ids"],["1"])
+
+    def test_31_large_monetary_values_exact(self):
+        price="123456789012345678901234567890123456789.12"
+        cents=int(price.replace(".",""))
+        row=dict(quantity="12345678901234567890",unit_price=price,discount="0.01")
+        exact=cents*int(row["quantity"])-1
+        self.assertEqual(r.line_value(row),exact)
+        self.assertEqual(r.rendered_cents(r.money(exact)),exact)
+        def change(c,rows):
+            rows[0]["unit_price"]=price
+            return c,rows
+        rewrite(self.root/"orders_batch.csv",change)
+        x=by_id(self.analyze(),3)
+        self.assertEqual(r.rendered_cents(x["metrics"]["expected_total"]),cents+499*10000)
+        self.assertEqual(r.rendered_cents(x["metrics"]["expected_minus_received"]),cents+499*10000-4908000)
+
+    def test_32_unknown_schema_type_alongside_drift(self):
+        def change(c,rows):
+            for row in rows: row["unit_price"]=""
+            return c,rows
+        rewrite(self.root/"drift.csv",change)
+        x=by_id(self.analyze(),4)
+        self.assertTrue(x["triggered"])
+        self.assertEqual(x["status"],"NEEDS_INVESTIGATION")
+        self.assertIn("unit_price",x["metrics"]["unverified_type_columns"])
+
+    def test_33_extra_payload_columns_do_not_mimic_drift(self):
+        for file in ("partial.csv","retry.csv"):
+            def extra(c,rows):
+                for i,row in enumerate(rows): row["trace_id"]=str(i)
+                return c+["trace_id"],rows
+            rewrite(self.root/file,extra)
+        out=self.analyze()
+        self.assertEqual(by_id(out,1)["metrics"]["mismatched_payload_count"],0)
+        self.assertEqual(by_id(out,2)["metrics"]["conflicting_duplicate_keys"],0)
+        self.assertEqual(by_id(out,2)["metrics"]["confirmed_extra_sales_value"],"50000.00")
+
+    def test_34_terminal_controls_visible_not_executable(self):
+        def change(c,rows):
+            rows[0]["message"]="hello\x1b[2J\x1b]0;fake\x07\nspoof"
+            return c,rows
+        rewrite(self.root/"pipeline_logs.csv",change)
+        stdout=io.StringIO()
+        with patch.object(sys,"argv",["reliability.py","--input",str(self.root),"--output",
+                                      str(Path(self.tmp.name)/"reports"),"--incident","INC-01"]):
+            with redirect_stdout(stdout):
+                self.assertEqual(r.main(),0)
+        out=stdout.getvalue()
+        self.assertNotIn("\x1b",out)
+        self.assertNotIn("\x07",out)
+        self.assertNotIn("\nspoof",out)
+        self.assertIn(r"\u001b",out)
+
+    def test_35_malformed_sidecar_and_input_path_guard(self):
+        (self.root/"pipeline_tasks.csv").write_text("run_id,task_name\n1,load\n")
+        out=self.analyze()
+        self.assertEqual(out["incident_count"],6)
+        self.assertEqual(by_id(out,1)["status"],"NEEDS_INVESTIGATION")
+        before=digest_tree(self.root)
+        with self.assertRaises(ValueError):
+            r.write_reports(out,self.root/"reports",input_dir=self.root)
+        self.assertEqual(before,digest_tree(self.root))
 
 
 if __name__=="__main__":
