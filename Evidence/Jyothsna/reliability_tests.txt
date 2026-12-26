@@ -1,0 +1,23 @@
+test_01_all_six_and_severity (test_reliability.ReliabilityTests.test_01_all_six_and_severity) ... ok
+test_02_partial_exact_keys_and_impact (test_reliability.ReliabilityTests.test_02_partial_exact_keys_and_impact) ... ok
+test_03_retry_exact_dups_and_financial (test_reliability.ReliabilityTests.test_03_retry_exact_dups_and_financial) ... ok
+test_04_payment_exact_totals_and_references (test_reliability.ReliabilityTests.test_04_payment_exact_totals_and_references) ... ok
+test_05_schema_rename_candidate (test_reliability.ReliabilityTests.test_05_schema_rename_candidate) ... ok
+test_06_late_watermark_boundary (test_reliability.ReliabilityTests.test_06_late_watermark_boundary) ... ok
+test_07_quality_union_and_breach (test_reliability.ReliabilityTests.test_07_quality_union_and_breach) ... ok
+test_08_threshold_equal_and_change (test_reliability.ReliabilityTests.test_08_threshold_equal_and_change) ... ok
+test_09_no_duplicate_after_dedup (test_reliability.ReliabilityTests.test_09_no_duplicate_after_dedup) ... ok
+test_10_conflicting_duplicate_not_valued (test_reliability.ReliabilityTests.test_10_conflicting_duplicate_not_valued) ... ok
+test_11_partial_recovered_clear (test_reliability.ReliabilityTests.test_11_partial_recovered_clear) ... ok
+test_12_type_change_and_add_only (test_reliability.ReliabilityTests.test_12_type_change_and_add_only) ... ok
+test_13_payment_exact_cents_and_orphan_and_reused_id (test_reliability.ReliabilityTests.test_13_payment_exact_cents_and_orphan_and_reused_id) ... ok
+test_14_payment_balanced_clear (test_reliability.ReliabilityTests.test_14_payment_balanced_clear) ... ok
+test_15_missing_evidence_is_not_fabricated (test_reliability.ReliabilityTests.test_15_missing_evidence_is_not_fabricated) ... ok
+test_16_metadata_disagreement_flagged (test_reliability.ReliabilityTests.test_16_metadata_disagreement_flagged) ... ok
+test_17_raw_unchanged_and_reports (test_reliability.ReliabilityTests.test_17_raw_unchanged_and_reports) ... ok
+test_18_schema_valid_clear (test_reliability.ReliabilityTests.test_18_schema_valid_clear) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.660s
+
+OK
