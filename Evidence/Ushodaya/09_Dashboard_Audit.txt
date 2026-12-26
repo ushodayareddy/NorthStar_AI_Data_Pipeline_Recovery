@@ -1,0 +1,7 @@
+UPDATED DASHBOARD AUDIT REPORT
+status
+BLOCKED                       4
+RESOLVED                      3
+SKIPPED - already verified    3
+Name: count, dtype: int64
+Total Audit Events: 10
