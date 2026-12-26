@@ -324,7 +324,7 @@ if page == "Executive Overview":
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
     with right:
@@ -343,7 +343,7 @@ if page == "Executive Overview":
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
     st.subheader("Incident Overview")
@@ -351,7 +351,7 @@ if page == "Executive Overview":
     st.dataframe(
         incidents.drop(columns="Priority"),
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
 
@@ -377,7 +377,7 @@ elif page == "Pipeline Monitoring":
             "health"
         ]],
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     fig = px.bar(
@@ -395,7 +395,7 @@ elif page == "Pipeline Monitoring":
 
     st.plotly_chart(
         fig,
-        use_container_width=True
+        width="stretch"
     )
 
     st.subheader("Consolidated Run Evidence")
@@ -403,7 +403,7 @@ elif page == "Pipeline Monitoring":
     st.dataframe(
         runs,
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     st.download_button(
@@ -584,7 +584,7 @@ elif page == "Business Impact":
     st.dataframe(
         issues,
         hide_index=True,
-        use_container_width=True
+        width="stretch"
     )
 
     st.download_button(
@@ -756,7 +756,7 @@ elif page == "Recovery Simulator":
         st.dataframe(
             comparison_df,
             hide_index=True,
-            use_container_width=True
+            width="stretch"
         )
 
         fig = px.bar(
@@ -773,7 +773,7 @@ elif page == "Recovery Simulator":
 
         st.plotly_chart(
             fig,
-            use_container_width=True
+            width="stretch"
         )
 
 
@@ -824,7 +824,7 @@ elif page == "Audit History":
                 "batch"
             ]],
             hide_index=True,
-            use_container_width=True
+            width="stretch"
         )
 
         st.download_button(
