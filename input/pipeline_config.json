@@ -1,0 +1,23 @@
+{
+  "source_paths": [
+    "data_quality_results.csv",
+    "quality.csv",
+    "orders_batch.csv",
+    "drift.csv",
+    "pipeline_logs.csv",
+    "payments_batch.csv",
+    "partial.csv",
+    "inventory_snapshot.csv",
+    "pipeline_runs.csv",
+    "retry.csv",
+    "pipeline_tasks.csv"
+  ],
+  "threshold": 0.02,
+  "watermark": "2026-12-24",
+  "retry_limit": 1,
+  "allowed": [
+    "restart",
+    "deduplicate",
+    "backfill"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "order_id": "int64",
+  "customer_id": "int64",
+  "product_id": "int64",
+  "order_date": "object",
+  "quantity": "int64",
+  "unit_price": "int64",
+  "discount": "int64",
+  "source_system": "object"
+}

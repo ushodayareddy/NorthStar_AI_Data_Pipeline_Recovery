@@ -1,0 +1,7 @@
+run_id,rule_name,checked_count,failed_count,status
+1,positive_quantity,500,0,PASS
+2,positive_quantity,500,0,PASS
+3,positive_quantity,500,0,PASS
+4,positive_quantity,500,0,PASS
+5,positive_quantity,500,0,PASS
+6,positive_quantity,500,15,FAIL

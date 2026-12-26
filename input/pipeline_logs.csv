@@ -1,0 +1,7 @@
+timestamp,run_id,stage,severity,error_code,message
+2026-12-26 08:05,1,load,ERROR,E1,Load interrupted
+2026-12-26 08:05,2,load,WARN,E2,Timeout then retry
+2026-12-26 08:05,3,payments,WARN,E3,Settlement discrepancy
+2026-12-26 08:05,4,ingest,ERROR,E4,Missing required column
+2026-12-26 08:05,5,increment,WARN,E5,Older events excluded
+2026-12-26 08:05,6,quality,WARN,E6,Invalid quantities

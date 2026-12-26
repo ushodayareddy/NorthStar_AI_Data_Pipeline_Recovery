@@ -1,0 +1,7 @@
+run_id,task_id,task_name,task_status,duration_seconds,rows_read,rows_written
+1,1,load,FAILED,300,500,320
+2,2,load,WARNING,300,500,1000
+3,3,payments,WARNING,300,500,491
+4,4,ingest,FAILED,300,500,0
+5,5,increment,WARNING,300,500,495
+6,6,quality,SUCCESS,300,500,500
