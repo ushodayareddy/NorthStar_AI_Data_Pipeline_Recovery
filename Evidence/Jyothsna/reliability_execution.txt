@@ -1,0 +1,16 @@
+NORTHSTAR | DAY 06 | DETERMINISTIC RELIABILITY ENGINE
+Triggered incidents: 6 / 6 | Needs investigation: 0
+INC-04 | Critical | OPEN | Schema drift
+  Removed=['quantity']; added=['qty']; type changed=[]; possible rename=quantity -> qty; incoming rows=500.
+INC-01 | Critical | OPEN | Partial pipeline load
+  320/500 rows stored; 180 source IDs absent; missing-order value 18000.00; metadata agrees=True.
+INC-02 | High | OPEN | Duplicate batch after retry
+  1000 rows, 500 repeated order IDs, 500 excess rows; confirmed duplicated sales value 50000.00; conflicting keys 0.
+INC-06 | High | OPEN | Data-quality threshold breach
+  15/500 distinct invalid rows (3.0000%); configured limit 2.0000%; HOLD_BATCH.
+INC-03 | High | OPEN | Payment reconciliation mismatch
+  Expected 50000.00, received 49080.00, net variance 920.00; 10 missing orders, 1 multiple-capture orders, 2 amount mismatches, 0 repeated payment IDs.
+INC-05 | Medium | OPEN | Late-arriving records
+  5 events before 2026-12-24; 500.00 order value at risk; run reports 495 loaded.
+Reports: /workspace/scratch/488e4d7c2171/day06_work/NorthStar/reliability_outputs
+Raw input unchanged by this read-only engine; no recovery executed.
